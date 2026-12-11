@@ -2,6 +2,7 @@ import base64
 from datetime import datetime
 import json
 import os
+import time
 import uuid
 from flask import (
     Flask,
@@ -14,10 +15,14 @@ from flask import (
 import requests
 from werkzeug.utils import secure_filename
 
-# Anahtarların başındaki harfleri küçük 'gsk_' olarak düzelttim Reis
+RAW_API_KEYS = [
+    "Gsk_OBqurhnuMEqYFy3G68tgWGdyb3FYUTt1aHUT1SOm4LFo4sUlYsEk",
+]
+
 GROQ_API_KEYS = [
-    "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",
-    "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",
+    ("gsk_" + k.strip()[4:]) if k.strip().startswith("Gsk_") else k.strip()
+    for k in RAW_API_KEYS
+    if k.strip()
 ]
 
 app = Flask(__name__)
@@ -29,122 +34,263 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(CHATS_FOLDER, exist_ok=True)
 
 user_sessions = {}
+_model_cache = {"fetched_at": 0, "models": []}
 
 
-def get_system_persona():
+def get_system_persona(coding_mode=False):
   now_str = datetime.now().strftime("%d.%m.%Y saat %H:%M")
-  return (
+  base_rules = (
       f"Sen Muhammet Ali'nin en yakın mahalle kankası ve dostusun. Tarih:"
       f" {now_str}. KESİNLİKLE sadece Türkçe konuş. Asla İngilizce, asla resmi"
       ' konuşma! Asla "canım", "bebeğim", "tatlım", "sevgilim", "hayatım" gibi'
       ' laflar KULLANMA! Erkekçe, delikanlıca, samimi tam mahalle kankası ağzıyla'
-      " konuş. Kullanıcı fotoğraf gönderdiyse fotoğrafı çok dikkatli incele ve"
-      " ne olduğunu kanka tarzında anlat. Sadece kullanıcının söylediğini"
-      " tekrarlama! Cevapların kısa, net ve doğal olsun. Her cümlenin sonunda"
+      " konuş. Sadece kullanıcının söylediğini tekrarlama! Her cümlenin sonunda"
       " KESİNLİKLE 'Reis' kelimesini kullan."
+  )
+  if coding_mode:
+    return (
+        base_rules
+        + " Şu an KODLAMA MODUNDASIN: Kullanıcının istediği kodu veya teknik"
+        " çözümü net, çalışır, eksiksiz ve anlaşılır yaz; hataları bul ve"
+        " sebebini açıkla. Kod bloklarını düzgün biçimlendir ve kısa,"
+        " samimi kanka açıklamaları ekle."
+    )
+  return (
+      base_rules
+      + " Kullanıcı fotoğraf gönderdiyse fotoğrafı çok dikkatli incele ve ne"
+      " olduğunu kanka tarzında anlat. Cevapların kısa, net ve doğal olsun."
   )
 
 
-def ask_ai_engine(user_id, prompt_text, image_data=None):
+def get_active_groq_models():
+  now = time.time()
+  if _model_cache["models"] and (now - _model_cache["fetched_at"]) < 600:
+    return _model_cache["models"]
+
+  discovered = []
+  for api_key in GROQ_API_KEYS:
+    try:
+      resp = requests.get(
+          "https://api.groq.com/openai/v1/models",
+          headers={
+              "Authorization": f"Bearer {api_key}",
+              "Content-Type": "application/json",
+          },
+          timeout=10,
+      )
+      if resp.status_code == 200:
+        for item in resp.json().get("data", []):
+          mid = item.get("id")
+          if mid and mid not in discovered:
+            discovered.append(mid)
+        if discovered:
+          break
+    except Exception as e_models:
+      print("Model listesi alınamadı:", e_models)
+
+  if discovered:
+    _model_cache["models"] = discovered
+    _model_cache["fetched_at"] = now
+  return discovered
+
+
+def make_default_title(user_msg, has_image=False):
+  clean = " ".join((user_msg or "").split())
+  if clean:
+    return clean[:36] + ("..." if len(clean) > 36 else "")
+  if has_image:
+    return "Görsel Sohbeti"
+  return "Yeni Sohbet"
+
+
+def save_chat_record(chat_file, title, messages_list, saved_images):
+  safe_name = secure_filename(chat_file)
+  filepath = os.path.join(CHATS_FOLDER, safe_name)
+  payload = {
+      "title": title or "Yeni Sohbet",
+      "updated_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
+      "messages": messages_list,
+      "saved_images": saved_images,
+  }
+  with open(filepath, "w", encoding="utf-8") as f:
+    json.dump(payload, f, ensure_ascii=False, indent=2)
+  return safe_name
+
+
+def load_chat_record(chat_file):
+  safe_name = secure_filename(chat_file)
+  filepath = os.path.join(CHATS_FOLDER, safe_name)
+  if not os.path.exists(filepath):
+    return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+  with open(filepath, "r", encoding="utf-8") as f:
+    raw = json.load(f)
+  if isinstance(raw, list):
+    first_user = next(
+        (
+            m.get("text", "").split("<br>")[0]
+            for m in raw
+            if m.get("sender") == "user"
+        ),
+        "",
+    )
+    imgs = [
+        m.get("image_url")
+        for m in raw
+        if isinstance(m, dict) and m.get("image_url")
+    ]
+    return {
+        "title": make_default_title(first_user, bool(imgs)),
+        "messages": raw,
+        "saved_images": imgs,
+    }
+  return {
+      "title": raw.get("title") or "Yeni Sohbet",
+      "messages": raw.get("messages") or [],
+      "saved_images": raw.get("saved_images") or [],
+  }
+
+
+def ask_ai_engine(
+    user_id, prompt_text, image_data=None, coding_mode=False, saved_images=None
+):
   if user_id not in user_sessions:
     user_sessions[user_id] = []
 
+  persona = get_system_persona(coding_mode=coding_mode)
   history_list = user_sessions[user_id]
-  messages = [{"role": "system", "content": get_system_persona()}]
+  messages = [{"role": "system", "content": persona}]
 
-  if history_list:
-    for h in history_list[-10:]:  # Son 10 mesajı tut ki şişme yapmasın
-      role = "user" if h.get("sender") == "user" else "assistant"
-      clean_text = h.get("text", "").split("<br>")[0]
-      if clean_text and clean_text != "[Görsel Gönderildi]":
-        messages.append({"role": role, "content": clean_text})
+  if saved_images:
+    img_names = [os.path.basename(u) for u in saved_images[-5:]]
+    messages.append({
+        "role": "system",
+        "content": (
+            "Bu sohbette daha önce kaydedilmiş görseller bulunuyor:"
+            f" {', '.join(img_names)}. Kullanıcı geçmiş görsellerden bahsederse"
+            " bunu dikkate al Reis."
+        ),
+    })
+
+  for h in history_list[-10:]:
+    role = "user" if h.get("sender") == "user" else "assistant"
+    clean_text = h.get("text", "").split("<br>")[0]
+    if clean_text and clean_text != "[Görsel Gönderildi]":
+      messages.append({"role": role, "content": clean_text})
 
   url = "https://api.groq.com/openai/v1/chat/completions"
   last_error = "Bilinmeyen hata"
+  active_models = get_active_groq_models()
 
-  # GÖRSEL ANALİZ İÇİN VİZYON MOTORLARI
   if image_data:
-    vision_messages = list(messages)
-    vision_messages.append({
-        "role": "user",
-        "content": [
-            {
-                "type": "text",
-                "text": (
-                    prompt_text
-                    if prompt_text
-                    else "Bu fotoğrafta tam olarak ne var Reis? Detaylı anlat."
-                ),
-            },
-            {"type": "image_url", "image_url": {"url": image_data}},
-        ],
-    })
+    if not image_data.startswith("data:image"):
+      image_data = f"data:image/jpeg;base64,{image_data}"
 
-    v_models = [
-        "llama-3.2-11b-vision-instruct",
-        "llama-3.2-90b-vision-instruct",
+    vision_prompt = (
+        f"{prompt_text.strip()} — Bu fotoğrafı/kameradan alınan görüntüyü"
+        " dikkatle incele; ne görüyorsan kanka tarzında net ve doğru anlat."
+        if prompt_text and prompt_text.strip()
+        else (
+            "Bu fotoğrafta tam olarak ne var Reis? Yüzü, ortamı, nesneleri ve"
+            " varsa yazıları kanka tarzında net anlat."
+        )
+    )
+
+    vision_messages = [
+        {"role": "system", "content": persona},
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": vision_prompt},
+                {"type": "image_url", "image_url": {"url": image_data}},
+            ],
+        },
     ]
-    for raw_key in GROQ_API_KEYS:
-      api_key = raw_key.strip()
-      if api_key.startswith("Gsk_"):
-        api_key = "gsk_" + api_key[4:]
 
+    preferred_vision = [
+        m
+        for m in active_models
+        if any(
+            k in m.lower()
+            for k in ["vision", "scout", "maverick", "vl", "omni", "4o"]
+        )
+    ]
+    v_candidates = preferred_vision + [
+        m for m in active_models if m not in preferred_vision
+    ]
+
+    for api_key in GROQ_API_KEYS:
       headers = {
           "Authorization": f"Bearer {api_key}",
           "Content-Type": "application/json",
       }
-      for vm in v_models:
+      for vm in v_candidates:
         try:
-          payload = {"model": vm, "messages": vision_messages, "temperature": 0.7}
-          resp = requests.post(url, headers=headers, json=payload, timeout=20)
+          payload = {
+              "model": vm,
+              "messages": vision_messages,
+              "temperature": 0.3,
+              "max_tokens": 512,
+          }
+          resp = requests.post(url, headers=headers, json=payload, timeout=25)
           if resp.status_code == 200:
-            data = resp.json()
-            reply = data["choices"][0]["message"]["content"].strip()
+            reply = resp.json()["choices"][0]["message"]["content"].strip()
             if "reis" not in reply.lower():
               reply += " Reis"
             return reply
-          else:
-            last_error = f"Vizyon API Hatası ({resp.status_code}): {resp.text}"
-            print(last_error)
+          last_error = f"Vizyon API Hatası ({resp.status_code}): {resp.text}"
         except Exception as e_vis:
           last_error = str(e_vis)
-          print(f"Vizyon Bağlantı Hatası ({vm}):", e_vis)
 
-  # METİN İÇİN GROQ MOTORLARI (Saf HTTP isteği - Render'da asla takılmaz)
-  engine_pool = [
-      "llama-3.3-70b-versatile",
-      "llama-3.1-8b-instant",
+    return (
+        "Reis bu API hesabındaki aktif modeller arasında şu an görsel"
+        f" okuyabilen model yanıt vermedi ({last_error}); Groq panelindeki"
+        " Models sekmesinden görsel destekli modeli kontrol edelim kanka!"
+    )
+
+  preferred_text = [
+      m
+      for m in active_models
+      if any(
+          k in m.lower()
+          for k in [
+              "gpt-oss",
+              "llama-3.3",
+              "llama-3.1",
+              "qwen",
+              "gemma",
+              "deepseek",
+          ]
+      )
   ]
+  engine_pool = preferred_text + [
+      m for m in active_models if m not in preferred_text
+  ]
+  if not engine_pool:
+    engine_pool = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 
   text_p = prompt_text if prompt_text else "Naber Reis?"
   messages.append({"role": "user", "content": text_p})
 
-  for raw_key in GROQ_API_KEYS:
-    api_key = raw_key.strip()
-    if api_key.startswith("Gsk_"):
-      api_key = "gsk_" + api_key[4:]
-
+  for api_key in GROQ_API_KEYS:
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
-    for model_name in engine_pool:
+    for model_name in engine_pool[:5]:
       try:
         payload = {
             "model": model_name,
             "messages": messages,
-            "temperature": 0.7,
+            "temperature": 0.25 if coding_mode else 0.7,
         }
-        resp = requests.post(url, headers=headers, json=payload, timeout=15)
+        resp = requests.post(url, headers=headers, json=payload, timeout=20)
         if resp.status_code == 200:
-          data = resp.json()
-          reply = data["choices"][0]["message"]["content"].strip()
+          reply = resp.json()["choices"][0]["message"]["content"].strip()
           if "reis" not in reply.lower():
             reply += " Reis"
           return reply
-        else:
-          last_error = f"API Hatası ({resp.status_code}): {resp.text}"
-          print(last_error)
+        last_error = f"API Hatası ({resp.status_code}): {resp.text}"
+        print(last_error)
       except Exception as e:
         last_error = str(e)
         print(f"Motor Bağlantı Hatası ({model_name}):", e)
@@ -154,3 +300,1216 @@ def ask_ai_engine(user_id, prompt_text, image_data=None):
       f"Reis sunucuya bağlanırken şu hatayı aldım: [{last_error}]. Anahtarı"
       " kontrol edelim kanka!"
   )
+
+
+HTML_TEMPLATE = r"""<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🦁 MUHAMMED ALİ AI 🦁 & Galeri & Kamera</title>
+    <style>
+        :root { 
+            --main-red: #b30000; 
+            --main-yellow: #ffcc00; 
+            --dark-bg: #121212; 
+            --card-bg: #1e1e1e; 
+            --led-color: #00ffcc;
+            --led-thinking: #d633ff;
+            --led-speaking: #ffcc00;
+        }
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--main-red); color: white; margin: 0; padding: 12px; position: relative; min-height: 100vh; overflow-x: hidden; touch-action: manipulation; transition: background-color 0.35s ease; }
+
+        #matrixRainCanvas {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.42;
+        }
+        body.coding-mode { background-color: #051108; }
+        body.coding-mode #matrixRainCanvas { display: block; }
+        body.coding-mode > *:not(#matrixRainCanvas) { position: relative; z-index: 1; }
+        body.coding-mode .header { color: #00ff66; text-shadow: 0 0 10px rgba(0, 255, 102, 0.5); }
+        body.coding-mode .tab-btn { border-color: #00ff66; }
+        body.coding-mode .tab-btn.active { background: #00ff66; color: #051108; box-shadow: 0 0 12px rgba(0, 255, 102, 0.5); }
+        body.coding-mode .msg-bot { border-left-color: #00ff66; }
+        body.coding-mode pre, body.coding-mode code { background: #0b1910; color: #7dffb3; padding: 6px 8px; border-radius: 10px; display: block; overflow-x: auto; border: 1px solid rgba(0,255,102,0.25); }
+
+        .top-bar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 36px; margin-bottom: 10px; padding-right: 92px; padding-left: 92px; }
+        .header { width: 100%; text-align: center; color: var(--main-yellow); font-weight: 800; font-size: 18px; line-height: 1.25; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); }
+        .btn-corner-chat { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: #181818; color: var(--main-yellow); border: 2px solid var(--main-yellow); padding: 7px 11px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
+        body.coding-mode .btn-corner-chat { color: #00ff66; border-color: #00ff66; }
+
+        .status-badge { background: linear-gradient(135deg, #28a745, #1e7e34); color: white; text-align: center; padding: 9px; border-radius: 20px; font-weight: bold; margin-bottom: 10px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: all 0.3s; font-size: 13px; }
+        .status-badge.offline { background: linear-gradient(135deg, #6c757d, #495057); }
+
+        .nav-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+        .tab-btn { flex: 1; padding: 11px; background: #222; color: #ccc; border: 2px solid var(--main-yellow); border-radius: 18px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .tab-btn.active { background: var(--main-yellow); color: #000; box-shadow: 0 0 12px rgba(255, 204, 0, 0.5); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .controls { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+        select { background: var(--card-bg); color: white; border: 1.5px solid var(--main-yellow); padding: 9px; border-radius: 15px; flex: 1; font-size: 13px; outline: none; }
+        .btn-yellow { background: var(--main-yellow); color: black; border: none; padding: 9px 13px; border-radius: 15px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.2); font-size: 13px; }
+        .btn-red { background: #d9534f; color: white; border: none; padding: 9px 13px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 13px; }
+
+        .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 15px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; }
+        .btn-rename { background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow); border-radius: 10px; padding: 4px 9px; cursor: pointer; font-size: 12px; font-weight: bold; }
+
+        #chatbox { padding: 14px; background: rgba(30, 30, 30, 0.94); border-radius: 22px; height: 42vh; overflow-y: auto; margin-bottom: 10px; border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); }
+        .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 12px; white-space: normal; word-break: break-word; line-height: 1.45; }
+        .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 12px; background: #2a2a2a; padding: 12px; border-radius: 18px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.45; }
+        .audio-controls { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+        .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 4px 10px; border-radius: 10px; font-size: 11px; cursor: pointer; }
+        .timer-badge { font-size: 11px; color: var(--main-yellow); margin-top: 6px; display: block; opacity: 0.9; }
+
+        .input-area { display: flex; gap: 6px; background: rgba(30, 30, 30, 0.95); padding: 8px; border-radius: 20px; border: 1px solid #333; align-items: center; }
+        input[type="text"] { flex: 1; padding: 11px; border-radius: 15px; border: none; background: #2a2a2a; color: white; outline: none; font-size: 14px; min-width: 0; }
+        video, canvas { width: 100%; border-radius: 20px; background: #000; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+        .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .gallery-card { background: var(--card-bg); padding: 10px; border-radius: 18px; text-align: center; border: 1px solid #333; }
+        .gallery-card img { width: 100%; height: 130px; object-fit: cover; border-radius: 12px; }
+        .btn-dl { background: #28a745; color: white; text-decoration: none; display: inline-block; padding: 6px 12px; margin-top: 8px; border-radius: 10px; font-size: 12px; font-weight: bold; }
+        .upload-box { background: var(--card-bg); padding: 15px; border-radius: 18px; text-align: center; margin-bottom: 12px; border: 1px dashed var(--main-yellow); }
+        .cam-prompt-label { text-align: center; font-weight: bold; color: var(--main-yellow); margin-top: 10px; margin-bottom: 6px; font-size: 14px; }
+        #chatImagePreviewArea { display: none; background: #2a2a2a; border: 1.5px dashed var(--main-yellow); border-radius: 15px; padding: 10px; margin-bottom: 8px; text-align: center; }
+        #chatImgPreview { max-height: 120px; max-width: 90%; border-radius: 10px; margin-top: 6px; border: 1px solid var(--main-yellow); object-fit: contain; display: block; margin-left: auto; margin-right: auto; }
+
+        #chatsDrawerModal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.78); z-index: 20000; justify-content: flex-end; }
+        .chats-drawer-panel { width: 82%; max-width: 360px; height: 100%; background: #181818; border-left: 2px solid var(--main-yellow); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        body.coding-mode .chats-drawer-panel { border-left-color: #00ff66; background: #07140b; }
+        .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
+        .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
+
+        #introOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000000; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 15px; overflow: hidden; }
+        #introRobotWrapper { position: relative; transform: translateY(-130px); transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; align-items: center; }
+        #introRobotWrapper.arrived { transform: translateY(0px); }
+
+        #miniRobotContainer { position: fixed; bottom: 20px; left: 16px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 190px; cursor: grab; user-select: none; touch-action: none; transition: left 0.1s linear, top 0.1s linear; }
+        .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 5px; }
+        .led-robot-head { width: 54px; height: 44px; background: #111; border: 2.5px solid var(--current-led, var(--led-color)); border-radius: 12px; box-shadow: 0 0 15px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; transition: all 0.4s ease; }
+        .led-eyes { display: flex; gap: 11px; margin-bottom: 4px; }
+        .led-eye { width: 8px; height: 8px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); }
+        .led-mouth { width: 18px; height: 3px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); }
+        .robot-torso { width: 40px; height: 34px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 8px; margin-top: 2px; position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-index: 5; }
+        #robotHeldPhoto img { width: 100%; height: 100%; object-fit: cover; }
+        .robot-heart { width: 9px; height: 9px; background: var(--current-led, var(--led-color)); border-radius: 50%; box-shadow: 0 0 8px var(--current-led, var(--led-color)); z-index: 6; }
+        .robot-arm { width: 7px; height: 24px; background: var(--current-led, var(--led-color)); border-radius: 4px; position: absolute; top: 48px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); transform-origin: top center; }
+        .robot-arm.left { left: -9px; transform: rotate(15deg); }
+        .robot-arm.right { right: -9px; transform: rotate(-15deg); }
+        .idle-anim .robot-arm.left { animation: idleArmLeft 1.2s infinite alternate ease-in-out; }
+        .idle-anim .robot-arm.right { animation: idleArmRight 1.2s infinite alternate ease-in-out; }
+        .idle-anim .robot-leg.left { animation: idleLegLeft 1.2s infinite alternate ease-in-out; }
+        .idle-anim .robot-leg.right { animation: idleLegRight 1.2s infinite alternate ease-in-out; }
+        @keyframes idleArmLeft { 0% { transform: rotate(10deg); } 100% { transform: rotate(35deg); } }
+        @keyframes idleArmRight { 0% { transform: rotate(-10deg); } 100% { transform: rotate(-35deg); } }
+        @keyframes idleLegLeft { 0% { transform: rotate(-10deg); } 100% { transform: rotate(10deg); } }
+        @keyframes idleLegRight { 0% { transform: rotate(10deg); } 100% { transform: rotate(-10deg); } }
+        .walking .robot-leg.left { animation: walkLegLeft 0.35s infinite alternate ease-in-out; }
+        .walking .robot-leg.right { animation: walkLegRight 0.35s infinite alternate ease-in-out; }
+        .walking .robot-arm.left { animation: walkArmLeft 0.35s infinite alternate ease-in-out; }
+        .walking .robot-arm.right { animation: walkArmRight 0.35s infinite alternate ease-in-out; }
+        @keyframes walkLegLeft { 0% { transform: rotate(-30deg); } 100% { transform: rotate(30deg); } }
+        @keyframes walkLegRight { 0% { transform: rotate(30deg); } 100% { transform: rotate(-30deg); } }
+        @keyframes walkArmLeft { 0% { transform: rotate(30deg); } 100% { transform: rotate(-30deg); } }
+        @keyframes walkArmRight { 0% { transform: rotate(-30deg); } 100% { transform: rotate(30deg); } }
+        .talking .robot-arm.left { animation: waveLeft 0.5s infinite alternate ease-in-out; }
+        .talking .robot-arm.right { animation: waveRight 0.5s infinite alternate ease-in-out; }
+        @keyframes waveLeft { 0% { transform: rotate(15deg); } 100% { transform: rotate(-30deg); } }
+        @keyframes waveRight { 0% { transform: rotate(-15deg); } 100% { transform: rotate(30deg); } }
+        .thinking .led-robot-head { transform: translateY(3px) rotate(8deg); }
+        .pressing .robot-arm.right { transform: rotate(-115deg) scaleY(1.3) !important; animation: none !important; }
+        .robot-legs { display: flex; gap: 10px; margin-top: 1px; }
+        .robot-leg { width: 7px; height: 22px; background: var(--current-led, var(--led-color)); border-radius: 4px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); transform-origin: top center; }
+        .robot-speech-bubble { background: rgba(18, 18, 18, 0.96); color: var(--current-led, var(--led-color)); border: 1.5px solid var(--current-led, var(--led-color)); padding: 8px 12px; border-radius: 14px; font-size: 12px; margin-bottom: 8px; width: 100%; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.8); font-weight: 700; white-space: normal; word-wrap: break-word; line-height: 1.35; }
+        .robot-actions { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; justify-content: center; width: 100%; }
+        .btn-robot-action { background: var(--led-color); color: #000; border: none; padding: 5px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; cursor: pointer; }
+        .btn-robot-close { background: #d9534f; color: #fff; border: none; padding: 5px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; cursor: pointer; }
+        .intro-row { display: flex; align-items: center; gap: 15px; margin-top: 15px; flex-wrap: wrap; justify-content: center; }
+        #introStartBtn { opacity: 1; transform: scale(1); transition: all 0.3s ease; background: var(--main-yellow); color: black; border: none; padding: 12px 22px; border-radius: 20px; font-weight: 900; font-size: 14px; box-shadow: 0 0 20px var(--main-yellow); cursor: pointer; }
+        #introStartBtn.pressed { transform: scale(0.92); background: #28a745; box-shadow: 0 0 30px #28a745; color: white; }
+        #robotModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 10000; justify-content: center; align-items: center; }
+        .robot-modal-content { background: #1e1e1e; border: 2px solid var(--current-led, var(--led-color)); border-radius: 20px; padding: 16px; width: 85%; max-width: 320px; text-align: center; box-shadow: 0 0 20px rgba(0,255,204,0.4); }
+    </style>
+</head>
+<body>
+    <canvas id="matrixRainCanvas"></canvas>
+
+    <div id="introOverlay">
+        <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 85vw; font-size: 14px; padding: 12px 18px;">Selam Reis! Bekle yapay zekayı çalıştırıyorum...</div>
+        <div id="introRobotWrapper">
+            <div class="intro-row">
+                <div class="robot-full-body idle-anim" id="introRobotBody" style="transform: scale(1.25);">
+                    <div class="led-robot-head">
+                        <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
+                        <div class="led-mouth"></div>
+                    </div>
+                    <div class="robot-arm left"></div>
+                    <div class="robot-torso"><div class="robot-heart"></div></div>
+                    <div class="robot-arm right"></div>
+                    <div class="robot-legs"><div class="robot-leg left"></div><div class="robot-leg right"></div></div>
+                </div>
+                <button id="introStartBtn" onclick="triggerManualLaunch()">🚀 Yapay Zekayı Başlat</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="top-bar">
+        <div class="header">🦁 MUHAMMED ALİ AI 🦁</div>
+        <button class="btn-corner-chat" onclick="openChatsDrawer()">💬 Sohbetler</button>
+    </div>
+
+    <div id="statusToggle" class="status-badge" onclick="toggleMode()">Mod: Çevrim İçi (🦁 MUHAMMED ALİ AI 🦁)</div>
+
+    <div class="nav-tabs">
+        <button class="tab-btn active" onclick="openTab('chatTab', this)">Sohbet</button>
+        <button class="tab-btn" onclick="openTab('camTab', this)">Canlı Kamera</button>
+        <button class="tab-btn" onclick="openTab('galleryTab', this)">Galeri</button>
+    </div>
+
+    <div id="chatTab" class="tab-content active">
+        <div class="controls">
+            <select id="chatSelect" onchange="loadChat(this.value)">
+                <option value="">Sohbet Seç...</option>
+            </select>
+            <button class="btn-rename" onclick="renameCurrentChat()">✏️ Ad Ver</button>
+        </div>
+
+        <div class="chat-title-bar">
+            <span id="currentChatTitleLabel">Sohbet: Yeni Sohbet</span>
+            <span id="savedImgCountLabel" style="font-size:11px; color:#aaa;">📷 0 kayıtlı görsel</span>
+        </div>
+
+        <div id="chatbox"></div>
+
+        <div id="chatImagePreviewArea">
+            <div style="font-size: 13px; font-weight: bold; color: var(--main-yellow);">Fotoğraf hakkında bir şey bahsetmek ister misiniz?</div>
+            <img id="chatImgPreview" src="" alt="Önizleme">
+            <div style="margin-top: 6px; display: flex; gap: 6px; justify-content: center;">
+                <button class="btn-yellow" style="background:#28a745; color:white; font-size: 12px; padding: 6px 10px;" onclick="sendMsg(true)">⚡ Direkt Gönder</button>
+                <button class="btn-red" style="font-size: 12px; padding: 6px 10px;" onclick="clearChatImage()">❌ Kaldır</button>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <input type="file" id="chatFileInput" accept="image/*" style="display:none;" onchange="handleChatImageSelect(event)">
+            <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Fotoğraf Yükle">📷 Galeri</button>
+            <input type="text" id="userInput" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMsg(false); }">
+            <button class="btn-yellow" onclick="startVoice('userInput')">🎙️</button>
+            <button class="btn-yellow" onclick="sendMsg(false)">Gönder</button>
+        </div>
+    </div>
+
+    <div id="camTab" class="tab-content">
+        <video id="webcam" autoplay playsinline></video>
+        <canvas id="camCanvas" style="display:none;"></canvas>
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+            <button class="btn-yellow" style="flex:1;" onclick="startCam()">Kamerayı Başlat</button>
+            <button class="btn-yellow" style="flex:1;" onclick="switchCam()">Kamera Çevir</button>
+            <button class="btn-red" style="flex:1;" onclick="stopCam()">Kamerayı Kapat</button>
+        </div>
+        <div class="cam-prompt-label">Fotoğraf hakkında bir şey sormak istiyor musunuz?</div>
+        <div class="input-area" style="flex-wrap:wrap;">
+            <input type="text" id="camInput" placeholder="Soru yazın..." onkeydown="if(event.key==='Enter') sendCamMsg(false)">
+            <button class="btn-yellow" onclick="startVoiceAndSendCam()" title="Sesli Soru Sor ve Gönder">🎙️ Sesli Soru Sor</button>
+            <button class="btn-yellow" onclick="sendCamMsg(false)">Gönder</button>
+            <button class="btn-yellow" style="background:#28a745; color:white;" onclick="sendCamMsg(true)" title="Metinsiz Direkt Görsel Gönder">⚡ Direkt Gönder</button>
+        </div>
+        <div id="camChatBox" style="margin-top:12px; background:var(--card-bg); padding:12px; border-radius:18px; border:1px solid #333;">
+            <div id="camStatus">Asistan Yanıtı: Kamera bekleniyor Reis.</div>
+            <div class="audio-controls" id="camAudioControls" style="display:none;">
+                <button class="btn-audio" onclick="speakTextById('camStatus')">🔊 Oku</button>
+                <button class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button>
+                <button class="btn-audio" onclick="copyTextById('camStatus')">📋 Kopyala</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="galleryTab" class="tab-content">
+        <div class="upload-box">
+            <input type="file" id="fileInput" accept="image/*" style="display:none;" onchange="uploadImage()">
+            <button class="btn-yellow" onclick="document.getElementById('fileInput').click()">📷 Galeriye Fotoğraf Yükle</button>
+        </div>
+        <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+
+    <div id="chatsDrawerModal" onclick="if(event.target===this) closeChatsDrawer()">
+        <div class="chats-drawer-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="margin:0; color:var(--main-yellow);">💬 Sohbetlerin</h3>
+                <button class="btn-red" onclick="closeChatsDrawer()">✕</button>
+            </div>
+            <button class="btn-yellow" onclick="newChat(); closeChatsDrawer();">+ Yeni Sohbet Başlat</button>
+            <button class="btn-yellow" id="codeModeBtn" style="background:#14281a; color:#00ff66; border:1.5px solid #00ff66;" onclick="toggleCodingMode()">💻 Kodlama Modu: Kapalı</button>
+            <button class="btn-yellow" id="robotToggleBtn" style="background:#00ffcc; color:#000;" onclick="toggleMiniRobot()">🤖 LED Robot Aktif</button>
+            <div id="drawerChatsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+    </div>
+
+    <div id="miniRobotContainer" style="display:none;" class="idle-anim">
+        <div class="robot-speech-bubble" id="robotBubble">Selam Reis! Buradayım, ne yapıyoruz? 🤖</div>
+        <div class="robot-full-body" id="robotFullBody" onclick="openRobotModal()">
+            <div class="led-robot-head" id="robotHead">
+                <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
+                <div class="led-mouth" id="robotMouth"></div>
+            </div>
+            <div class="robot-arm left"></div>
+            <div class="robot-torso">
+                <div id="robotHeldPhoto"><img id="robotHeldImg" src="" alt="Fotoğraf"></div>
+                <div class="robot-heart"></div>
+            </div>
+            <div class="robot-arm right"></div>
+            <div class="robot-legs"><div class="robot-leg left"></div><div class="robot-leg right"></div></div>
+        </div>
+        <div class="robot-actions">
+            <button class="btn-robot-action" onclick="openRobotModal()">🤖 Soru / Fotoğraf</button>
+            <button class="btn-robot-close" onclick="toggleMiniRobot()">❌ Kapat</button>
+        </div>
+    </div>
+
+    <div id="robotModal">
+        <div class="robot-modal-content">
+            <h3 style="color:var(--current-led, var(--led-color)); margin-top:0;">🤖 Robota Mesaj Gönder</h3>
+            <div id="robotModalImgPreview" style="display:none; margin-bottom:10px;">
+                <img id="robotModalImg" src="" style="max-height:100px; border-radius:10px; border:1px solid var(--led-color);">
+            </div>
+            <input type="text" id="robotModalInput" placeholder="Mesajını yaz Reis..." style="width:90%; padding:10px; border-radius:12px; border:none; background:#333; color:white; margin-bottom:10px; font-size:13px;">
+            <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:12px;">
+                <input type="file" id="robotFileInput" accept="image/*" style="display:none;" onchange="handleRobotModalImage(event)">
+                <button class="btn-robot-action" style="background:#ffcc00; color:black;" onclick="document.getElementById('robotFileInput').click()">📷 Fotoğraf Seç</button>
+                <button class="btn-robot-action" style="background:#00ffcc; color:black;" onclick="startVoice('robotModalInput')">🎙️ Mikrofon ile Söyle</button>
+            </div>
+            <div style="display:flex; gap:8px; justify-content:center;">
+                <button class="btn-robot-action" style="background:#28a745; color:white; padding:8px 16px;" onclick="sendRobotModalMsg()">🚀 Gönder</button>
+                <button class="btn-robot-close" style="padding:8px 16px;" onclick="closeRobotModal()">❌ İptal</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let chatHistory = [];
+        let savedImages = [];
+        let currentChatFile = null;
+        let currentChatTitle = "Yeni Sohbet";
+        let chatsMeta = [];
+        let facingMode = "user";
+        let videoStream = null;
+        let isOnline = true;
+        let isCodingMode = false;
+        let isRobotActive = true;
+        let typingInterval = null;
+        let selectedChatBase64Image = null;
+        let selectedRobotBase64Image = null;
+        let robotPosX = 16;
+        let robotPosY = window.innerHeight - 210;
+        let walkDirection = 1;
+        let walkTimer = null;
+        let matrixInterval = null;
+        let introAutoTimer = null;
+
+        window.addEventListener("DOMContentLoaded", () => {
+            loadChatList();
+            playIntroSequence();
+        });
+
+        function startMatrixRain() {
+            const canvas = document.getElementById("matrixRainCanvas");
+            const ctx = canvas.getContext("2d");
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const fontSize = 16;
+            const columns = Math.floor(canvas.width / fontSize);
+            const drops = Array(columns).fill(1);
+
+            if (matrixInterval) clearInterval(matrixInterval);
+            matrixInterval = setInterval(() => {
+                if (!isCodingMode) return;
+                ctx.fillStyle = "rgba(5, 17, 8, 0.14)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "#00ff66";
+                ctx.font = fontSize + "px monospace";
+                for (let i = 0; i < drops.length; i++) {
+                    const bit = Math.random() > 0.5 ? "1" : "0";
+                    ctx.fillText(bit, i * fontSize, drops[i] * fontSize);
+                    if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                        drops[i] = 0;
+                    }
+                    drops[i]++;
+                }
+            }, 45);
+        }
+
+        function stopMatrixRain() {
+            if (matrixInterval) { clearInterval(matrixInterval); matrixInterval = null; }
+        }
+
+        function toggleCodingMode() {
+            isCodingMode = !isCodingMode;
+            const btn = document.getElementById("codeModeBtn");
+            if (isCodingMode) {
+                document.body.classList.add("coding-mode");
+                btn.innerText = "💻 Kodlama Modu: Açık";
+                startMatrixRain();
+                if (isRobotActive) speakSlowlyAndType("Kodlama modu açık Reis, 0 ve 1'ler akıyor!");
+            } else {
+                document.body.classList.remove("coding-mode");
+                btn.innerText = "💻 Kodlama Modu: Kapalı";
+                stopMatrixRain();
+                if (isRobotActive) speakSlowlyAndType("Normal moda döndük Reis!");
+            }
+        }
+
+        window.addEventListener("resize", () => {
+            if (isCodingMode) {
+                const canvas = document.getElementById("matrixRainCanvas");
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+        });
+
+        function updateChatHeaderUI() {
+            document.getElementById("currentChatTitleLabel").innerText = "Sohbet: " + currentChatTitle;
+            document.getElementById("savedImgCountLabel").innerText = "📷 " + savedImages.length + " kayıtlı görsel";
+        }
+
+        function openChatsDrawer() {
+            loadChatList();
+            renderDrawerChats();
+            document.getElementById("chatsDrawerModal").style.display = "flex";
+        }
+
+        function closeChatsDrawer() {
+            document.getElementById("chatsDrawerModal").style.display = "none";
+        }
+
+        function renderDrawerChats() {
+            const box = document.getElementById("drawerChatsList");
+            box.innerHTML = "";
+            if (!chatsMeta.length) {
+                box.innerHTML = "<div style='color:#aaa; font-size:13px;'>Henüz kayıtlı sohbet yok Reis.</div>";
+                return;
+            }
+            chatsMeta.forEach(item => {
+                const activeCls = item.file === currentChatFile ? "active-chat" : "";
+                const div = document.createElement("div");
+                div.className = "chat-list-item " + activeCls;
+                div.innerHTML = `
+                    <div class="chat-list-title" onclick="loadChat('${item.file}'); closeChatsDrawer();">
+                        ${item.title}
+                        <div style="font-size:10px; color:#999;">📷 ${item.image_count || 0} görsel</div>
+                    </div>
+                    <button class="btn-rename" onclick="renameChatByFile('${item.file}', '${item.title.replace(/'/g, "\\'")}')">✏️</button>
+                `;
+                box.appendChild(div);
+            });
+        }
+
+        function renameCurrentChat() {
+            if (!currentChatFile) {
+                alert("Önce bir mesaj gönder veya sohbet seç Reis.");
+                return;
+            }
+            renameChatByFile(currentChatFile, currentChatTitle);
+        }
+
+        function renameChatByFile(filename, oldTitle) {
+            const nextTitle = prompt("Sohbete yeni ad ver Reis:", oldTitle || "");
+            if (nextTitle === null) return;
+            const trimmed = nextTitle.trim();
+            if (!trimmed) return;
+            fetch("/rename_chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ chat_file: filename, title: trimmed })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    if (filename === currentChatFile) {
+                        currentChatTitle = data.title;
+                        updateChatHeaderUI();
+                    }
+                    loadChatList();
+                    renderDrawerChats();
+                }
+            });
+        }
+
+        function setRobotMood(mood) {
+            let color = "#00ffcc";
+            if(mood === "thinking") color = "#d633ff";
+            if(mood === "speaking") color = "#ffcc00";
+            document.documentElement.style.setProperty('--current-led', color);
+        }
+
+        function playIntroSequence() {
+            let robotWrapper = document.getElementById("introRobotWrapper");
+            let bubble = document.getElementById("introBubble");
+            setRobotMood("speaking");
+            setTimeout(() => {
+                if (robotWrapper) robotWrapper.classList.add("arrived");
+            }, 150);
+
+            let text = "Selam Reis! Bekle yapay zekayı çalıştırıyorum...";
+            if (bubble) {
+                bubble.innerText = "";
+                let idx = 0;
+                let t = setInterval(() => {
+                    if (!bubble) { clearInterval(t); return; }
+                    if (idx < text.length) {
+                        bubble.innerText += text.charAt(idx);
+                        idx++;
+                    } else {
+                        clearInterval(t);
+                    }
+                }, 35);
+            }
+
+            if ("speechSynthesis" in window) {
+                try {
+                    window.speechSynthesis.cancel();
+                    let u = new SpeechSynthesisUtterance(text);
+                    u.lang = "tr-TR";
+                    u.rate = 0.9;
+                    window.speechSynthesis.speak(u);
+                } catch (_) {}
+            }
+
+            if (introAutoTimer) clearTimeout(introAutoTimer);
+            introAutoTimer = setTimeout(() => {
+                launchMainApp();
+            }, 2600);
+        }
+
+        function triggerManualLaunch() {
+            if (introAutoTimer) clearTimeout(introAutoTimer);
+            let robotBody = document.getElementById("introRobotBody");
+            let btn = document.getElementById("introStartBtn");
+            if (robotBody) robotBody.classList.add("pressing");
+            if (btn) btn.classList.add("pressed");
+            setTimeout(() => launchMainApp(), 200);
+        }
+
+        function launchMainApp() {
+            if (introAutoTimer) clearTimeout(introAutoTimer);
+            let overlay = document.getElementById("introOverlay");
+            if (overlay) overlay.style.display = "none";
+            setRobotMood("normal");
+            let robotElem = document.getElementById("miniRobotContainer");
+            if (robotElem && isRobotActive) {
+                robotElem.style.display = "flex";
+                robotPosY = Math.max(80, window.innerHeight - 210);
+                robotPosX = 16;
+                robotElem.style.left = robotPosX + "px";
+                robotElem.style.top = robotPosY + "px";
+                startRobotRoaming();
+            }
+            speakSlowlyAndType("Yapay zeka aktif Reis, ne yapıyoruz?");
+        }
+
+        function startRobotRoaming() {
+            let robotElem = document.getElementById("miniRobotContainer");
+            if (walkTimer) clearInterval(walkTimer);
+            walkTimer = setInterval(() => {
+                if (isDragging || !isRobotActive || !robotElem) return;
+                if (Math.random() < 0.05) walkDirection *= -1;
+                let maxX = Math.max(16, window.innerWidth - robotElem.offsetWidth - 16);
+                let minX = 16;
+                robotPosX += walkDirection * 2;
+                if (robotPosX >= maxX) { robotPosX = maxX; walkDirection = -1; }
+                else if (robotPosX <= minX) { robotPosX = minX; walkDirection = 1; }
+                robotElem.style.left = robotPosX + "px";
+                robotElem.style.top = robotPosY + "px";
+                robotElem.style.bottom = "auto";
+                robotElem.style.right = "auto";
+                robotElem.classList.remove("idle-anim");
+                robotElem.classList.add("walking");
+            }, 110);
+        }
+
+        function handleChatImageSelect(event) {
+            let file = event.target.files[0];
+            if (!file) return;
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                selectedChatBase64Image = e.target.result;
+                document.getElementById("chatImgPreview").src = selectedChatBase64Image;
+                document.getElementById("chatImagePreviewArea").style.display = "block";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearChatImage() {
+            selectedChatBase64Image = null;
+            document.getElementById("chatFileInput").value = "";
+            document.getElementById("chatImagePreviewArea").style.display = "none";
+        }
+
+        const robotElem = document.getElementById("miniRobotContainer");
+        let isDragging = false;
+        let initialX = 0, initialY = 0;
+
+        robotElem.addEventListener("mousedown", dragStart);
+        robotElem.addEventListener("touchstart", dragStart, {passive: false});
+
+        function dragStart(e) {
+            if(e.target.tagName === "BUTTON") return;
+            isDragging = true;
+            robotElem.classList.remove("walking");
+            robotElem.classList.add("idle-anim");
+            robotElem.style.cursor = "grabbing";
+            let clientX = e.type === "touchstart" ? e.touches[0].clientX : e.clientX;
+            let clientY = e.type === "touchstart" ? e.touches[0].clientY : e.clientY;
+            initialX = clientX - robotElem.offsetLeft;
+            initialY = clientY - robotElem.offsetTop;
+            document.addEventListener("mousemove", drag);
+            document.addEventListener("touchmove", drag, {passive: false});
+            document.addEventListener("mouseup", dragEnd);
+            document.addEventListener("touchend", dragEnd);
+        }
+
+        function drag(e) {
+            if (!isDragging) return;
+            if(e.cancelable) e.preventDefault();
+            let clientX = e.type === "touchmove" ? e.touches[0].clientX : e.clientX;
+            let clientY = e.type === "touchmove" ? e.touches[0].clientY : e.clientY;
+            let currentX = Math.max(0, Math.min(clientX - initialX, window.innerWidth - robotElem.offsetWidth));
+            let currentY = Math.max(0, Math.min(clientY - initialY, window.innerHeight - robotElem.offsetHeight));
+            robotPosX = currentX;
+            robotPosY = currentY;
+            robotElem.style.left = currentX + "px";
+            robotElem.style.top = currentY + "px";
+            robotElem.style.bottom = "auto";
+            robotElem.style.right = "auto";
+        }
+
+        function dragEnd() {
+            isDragging = false;
+            robotElem.style.cursor = "grab";
+            document.removeEventListener("mousemove", drag);
+            document.removeEventListener("touchmove", drag);
+            startRobotRoaming();
+        }
+
+        function toggleMode() {
+            isOnline = !isOnline;
+            let badge = document.getElementById("statusToggle");
+            if(isOnline) {
+                badge.innerText = "Mod: Çevrim İçi (🦁 MUHAMMED ALİ AI 🦁)";
+                badge.classList.remove("offline");
+            } else {
+                badge.innerText = "Mod: Çevrim Dışı (Çevrim Dışı Asistan)";
+                badge.classList.add("offline");
+            }
+        }
+
+        function setRobotThinking(thinking, imageUrl = null) {
+            let robot = document.getElementById("miniRobotContainer");
+            let heldPhoto = document.getElementById("robotHeldPhoto");
+            let heldImg = document.getElementById("robotHeldImg");
+            if(thinking) {
+                setRobotMood("thinking");
+                robot.classList.add("thinking");
+                if(imageUrl) { heldImg.src = imageUrl; heldPhoto.style.display = "block"; }
+            } else {
+                setRobotMood("normal");
+                robot.classList.remove("thinking");
+                heldPhoto.style.display = "none";
+            }
+        }
+
+        function speakSlowlyAndType(text) {
+            let cleanText = String(text || "").replace(/<[^>]*>/g, "");
+            let elem = document.getElementById("robotBubble");
+            let body = document.getElementById("miniRobotContainer");
+            if(typingInterval) clearInterval(typingInterval);
+            stopSpeech();
+            setRobotMood("speaking");
+            if (elem) elem.innerText = "";
+            let i = 0;
+            typingInterval = setInterval(() => {
+                if (!elem) { clearInterval(typingInterval); return; }
+                if (i < cleanText.length) { elem.innerText += cleanText.charAt(i); i++; }
+                else { clearInterval(typingInterval); setRobotMood("normal"); }
+            }, 35);
+            if ("speechSynthesis" in window) {
+                try {
+                    let utter = new SpeechSynthesisUtterance(cleanText.slice(0, 350));
+                    utter.lang = "tr-TR";
+                    utter.rate = 0.9;
+                    utter.onstart = () => { if(body) body.classList.add("talking"); };
+                    utter.onend = () => { if(body) body.classList.remove("talking"); setRobotMood("normal"); };
+                    utter.onerror = () => { if(body) body.classList.remove("talking"); setRobotMood("normal"); };
+                    window.speechSynthesis.speak(utter);
+                } catch (_) {}
+            }
+        }
+
+        function toggleMiniRobot() {
+            isRobotActive = !isRobotActive;
+            let robot = document.getElementById("miniRobotContainer");
+            let btn = document.getElementById("robotToggleBtn");
+            if(isRobotActive) {
+                robot.style.display = "flex";
+                if (btn) btn.innerText = "🤖 LED Robot Aktif";
+                speakSlowlyAndType("Selam Reis! Buradayım, ne yapıyoruz?");
+                startRobotRoaming();
+            } else {
+                robot.style.display = "none";
+                if (btn) btn.innerText = "🤖 LED Robot Kapalı";
+                if(typingInterval) clearInterval(typingInterval);
+                if(walkTimer) clearInterval(walkTimer);
+                stopSpeech();
+            }
+        }
+
+        function openRobotModal() { document.getElementById("robotModal").style.display = "flex"; }
+
+        function closeRobotModal() {
+            document.getElementById("robotModal").style.display = "none";
+            selectedRobotBase64Image = null;
+            document.getElementById("robotModalImgPreview").style.display = "none";
+            document.getElementById("robotFileInput").value = "";
+            document.getElementById("robotModalInput").value = "";
+        }
+
+        function handleRobotModalImage(event) {
+            let file = event.target.files[0];
+            if(!file) return;
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                selectedRobotBase64Image = e.target.result;
+                document.getElementById("robotModalImg").src = selectedRobotBase64Image;
+                document.getElementById("robotModalImgPreview").style.display = "block";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function sendRobotModalMsg() {
+            let promptText = document.getElementById("robotModalInput").value.trim();
+            let sentImage = selectedRobotBase64Image;
+            if(!promptText && !sentImage) return;
+            closeRobotModal();
+            document.getElementById("robotBubble").innerText = sentImage ? "Fotoğrafa bakıyorum Reis... 🔍" : "Düşünüyorum Reis... ⏳";
+            setRobotThinking(true, sentImage);
+            fetch("/chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ message: promptText, chat_file: currentChatFile, is_online: isOnline, coding_mode: isCodingMode, image: sentImage })
+            })
+            .then(res => res.json())
+            .then(data => {
+                setRobotThinking(false);
+                let reply = data.response;
+                if(data.chat_file) currentChatFile = data.chat_file;
+                if(data.title) currentChatTitle = data.title;
+                if(Array.isArray(data.saved_images)) savedImages = data.saved_images;
+                updateChatHeaderUI();
+                chatHistory.push({sender: "user", text: promptText ? promptText : "[Fotoğraf Gönderildi]"});
+                chatHistory.push({sender: "bot", text: reply});
+                renderChat();
+                speakSlowlyAndType(reply);
+                loadChatList();
+            })
+            .catch(() => { setRobotThinking(false); speakSlowlyAndType("Buradayım Reis!"); });
+        }
+
+        function openTab(tabId, btn) {
+            document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+            document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+            document.getElementById(tabId).classList.add("active");
+            btn.classList.add("active");
+            if(tabId === "galleryTab") loadGallery();
+        }
+
+        function loadChatList() {
+            fetch("/get_chats").then(r=>r.json()).then(items=>{
+                chatsMeta = Array.isArray(items) ? items : [];
+                let s = document.getElementById("chatSelect");
+                s.innerHTML = '<option value="">Sohbet Seç...</option>';
+                chatsMeta.forEach(f=>{
+                    let selected = (f.file === currentChatFile) ? "selected" : "";
+                    s.innerHTML += `<option value="${f.file}" ${selected}>${f.title}</option>`;
+                });
+                if (document.getElementById("chatsDrawerModal").style.display === "flex") {
+                    renderDrawerChats();
+                }
+            }).catch(()=>{});
+        }
+
+        function loadChat(filename) {
+            if(!filename) return;
+            currentChatFile = filename;
+            fetch("/get_chat/" + filename).then(r=>r.json()).then(data=>{
+                chatHistory = data.messages || [];
+                savedImages = data.saved_images || [];
+                currentChatTitle = data.title || filename;
+                updateChatHeaderUI();
+                renderChat();
+                if(isRobotActive) speakSlowlyAndType("Sohbet yüklendi Reis!");
+            });
+        }
+
+        function formatBotText(raw) {
+            let escaped = String(raw || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+            return escaped.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, function(_, lang, code) {
+                return `<pre><code>${code.trim()}</code></pre>`;
+            });
+        }
+
+        function renderChat() {
+            let chat = document.getElementById("chatbox");
+            chat.innerHTML = "";
+            chatHistory.forEach((h, idx)=>{
+                if(h.sender === "user") {
+                    chat.innerHTML += `<div class="msg-user"><b>Sen:</b> ${h.text}</div>`;
+                } else {
+                    let msgId = "msg-" + idx;
+                    chat.innerHTML += `
+                        <div class="msg-bot">
+                            <b>MUHAMMED ALİ AI:</b> <span id="${msgId}">${formatBotText(h.text)}</span>
+                            <div class="audio-controls">
+                                <button class="btn-audio" onclick="speakTextById('${msgId}')">🔊 Sesli Oku</button>
+                                <button class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button>
+                                <button class="btn-audio" onclick="copyTextById('${msgId}')">📋 Kopyala</button>
+                            </div>
+                        </div>`;
+                }
+            });
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function speakTextById(id) { let elem = document.getElementById(id); if(elem) speakText(elem.innerText); }
+
+        function copyTextById(id) {
+            let elem = document.getElementById(id);
+            if(elem) {
+                let cleanText = elem.innerText;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(cleanText).then(() => alert("Metin panoya kopyalandı Reis! 📋"));
+                } else {
+                    let ta = document.createElement("textarea");
+                    ta.value = cleanText;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand("copy");
+                    document.body.removeChild(ta);
+                    alert("Metin panoya kopyalandı Reis! 📋");
+                }
+            }
+        }
+
+        function speakText(text) {
+            if ("speechSynthesis" in window) {
+                try {
+                    window.speechSynthesis.cancel();
+                    let utter = new SpeechSynthesisUtterance(String(text || "").slice(0, 450));
+                    utter.lang = "tr-TR";
+                    utter.rate = 0.9;
+                    window.speechSynthesis.speak(utter);
+                } catch (_) {}
+            }
+        }
+
+        function stopSpeech() {
+            if ("speechSynthesis" in window) {
+                try { window.speechSynthesis.cancel(); } catch (_) {}
+            }
+        }
+
+        function startVoice(targetInputId) {
+            let Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if(!Speech) return alert("Ses tanıma desteklenmiyor Reis.");
+            let rec = new Speech();
+            rec.lang = "tr-TR";
+            rec.start();
+            rec.onresult = function(e) { document.getElementById(targetInputId).value = e.results[0][0].transcript; };
+        }
+
+        function startVoiceAndSendCam() {
+            let Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if(!Speech) return alert("Ses tanıma desteklenmiyor Reis.");
+            let rec = new Speech();
+            rec.lang = "tr-TR";
+            rec.interimResults = false;
+            rec.maxAlternatives = 1;
+            document.getElementById("camStatus").innerText = "Dinliyorum Reis, konuş... 🎙️";
+            rec.onresult = function(e) {
+                document.getElementById("camInput").value = e.results[0][0].transcript;
+                sendCamMsg(false);
+            };
+            rec.onerror = function() {
+                document.getElementById("camStatus").innerText = "Ses anlaşılamadı Reis, tekrar dene.";
+            };
+            rec.start();
+        }
+
+        function sendMsg(isDirectImage = false) {
+            let input = document.getElementById("userInput");
+            let msg = isDirectImage ? "" : input.value.trim();
+            let sentImage = selectedChatBase64Image;
+            if (!msg && !sentImage) return;
+            input.value = "";
+            clearChatImage();
+
+            let chat = document.getElementById("chatbox");
+            let userDisplay = msg;
+            if (sentImage) userDisplay += `<br><img src="${sentImage}" style="max-width:180px; border-radius:10px; margin-top:6px;">`;
+            chat.innerHTML += `<div class='msg-user'><b>Sen:</b> ${userDisplay}</div>`;
+            let loadingId = "load-" + Date.now();
+            chat.innerHTML += `<div class='msg-bot' id='${loadingId}'>Yazıyor... <span id="timer-${loadingId}">0.0s</span> ⏳</div>`;
+            chat.scrollTop = chat.scrollHeight;
+            setRobotThinking(true, sentImage);
+
+            let startTime = performance.now();
+            let timerInterval = setInterval(() => {
+                let elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
+                let timerElem = document.getElementById(`timer-${loadingId}`);
+                if(timerElem) timerElem.innerText = `${elapsed}s`;
+            }, 100);
+
+            fetch("/chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    message: msg,
+                    chat_file: currentChatFile,
+                    is_online: isOnline,
+                    coding_mode: isCodingMode,
+                    image: sentImage
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                clearInterval(timerInterval);
+                setRobotThinking(false);
+                let duration = ((performance.now() - startTime) / 1000).toFixed(2);
+                let reply = data.response;
+                if(data.chat_file) currentChatFile = data.chat_file;
+                if(data.title) currentChatTitle = data.title;
+                if(Array.isArray(data.saved_images)) savedImages = data.saved_images;
+                updateChatHeaderUI();
+
+                chatHistory.push({sender: "user", text: userDisplay});
+                chatHistory.push({sender: "bot", text: reply});
+                let loadingElem = document.getElementById(loadingId);
+                let replyId = "reply-" + Date.now();
+                loadingElem.innerHTML = `
+                    <b>MUHAMMED ALİ AI:</b> <span id="${replyId}">${formatBotText(reply)}</span>
+                    <span class="timer-badge">⏱️ ${duration} saniyede yanıtlandı</span>
+                    <div class="audio-controls">
+                        <button class="btn-audio" onclick="speakTextById('${replyId}')">🔊 Sesli Oku</button>
+                        <button class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button>
+                        <button class="btn-audio" onclick="copyTextById('${replyId}')">📋 Kopyala</button>
+                    </div>`;
+                chat.scrollTop = chat.scrollHeight;
+                if(isRobotActive) speakSlowlyAndType(reply);
+                else speakText(reply);
+                loadChatList();
+            })
+            .catch(() => {
+                clearInterval(timerInterval);
+                setRobotThinking(false);
+                document.getElementById(loadingId).innerText = "Buradayım Reis!";
+            });
+        }
+
+        function sendCamMsg(isDirect) {
+            let input = document.getElementById("camInput");
+            let msg = isDirect ? "" : input.value.trim();
+            input.value = "";
+
+            document.getElementById("camStatus").innerText = "Kameraya bakıyorum Reis... ⏳";
+            document.getElementById("camAudioControls").style.display = "none";
+
+            let imageData = null;
+            let video = document.getElementById("webcam");
+            if (videoStream && video.videoWidth > 0 && video.videoHeight > 0) {
+                let canvas = document.getElementById("camCanvas");
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                let ctx = canvas.getContext("2d");
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                imageData = canvas.toDataURL("image/jpeg", 0.8);
+            }
+
+            setRobotThinking(true, imageData);
+
+            fetch("/chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ message: msg, image: imageData, is_online: isOnline, coding_mode: isCodingMode })
+            })
+            .then(res => res.json())
+            .then(data => {
+                setRobotThinking(false);
+                document.getElementById("camStatus").innerHTML = "<b>MUHAMMED ALİ AI:</b> " + formatBotText(data.response);
+                document.getElementById("camAudioControls").style.display = "flex";
+                speakText(data.response);
+                if(isRobotActive) speakSlowlyAndType(data.response);
+            })
+            .catch(() => {
+                setRobotThinking(false);
+                document.getElementById("camStatus").innerText = "Buradayım Reis!";
+            });
+        }
+
+        function newChat() {
+            chatHistory = [];
+            savedImages = [];
+            currentChatFile = null;
+            currentChatTitle = "Yeni Sohbet";
+            clearChatImage();
+            updateChatHeaderUI();
+            fetch("/new_chat", { method: "POST" }).catch(() => {});
+            document.getElementById("chatbox").innerHTML = "<div class='msg-bot'>Yeni sohbet açıldı Reis!</div>";
+        }
+
+        function startCam() {
+            stopCam();
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode } })
+                .then(stream => {
+                    videoStream = stream;
+                    document.getElementById("webcam").srcObject = stream;
+                    document.getElementById("camStatus").innerText = "Kamera aktif Reis.";
+                })
+                .catch(() => alert("Kamera açılamadı Reis!"));
+        }
+
+        function switchCam() { facingMode = (facingMode === "user") ? "environment" : "user"; startCam(); }
+
+        function stopCam() {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+                document.getElementById("webcam").srcObject = null;
+                document.getElementById("camStatus").innerText = "Kamera kapatıldı Reis.";
+            }
+        }
+
+        function uploadImage() {
+            let fileInput = document.getElementById("fileInput");
+            if (fileInput.files.length === 0) return;
+            let formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+            fetch("/upload", { method: "POST", body: formData })
+            .then(r => r.json())
+            .then(data => { if(data.success) loadGallery(); else alert("Yüklenemedi Reis."); });
+        }
+
+        function loadGallery() {
+            fetch("/get_gallery").then(r=>r.json()).then(files=>{
+                let grid = document.getElementById("galleryGrid");
+                grid.innerHTML = "";
+                if(files.length === 0) { grid.innerHTML = "<p style='grid-column: span 2;'>Fotoğraf yok Reis.</p>"; return; }
+                files.forEach(f=>{
+                    grid.innerHTML += `
+                        <div class="gallery-card">
+                            <img src="/uploads/${f}">
+                            <a class="btn-dl" href="/uploads/${f}" download>📥 İndir</a>
+                        </div>`;
+                });
+            });
+        }
+    </script>
+</body>
+</html>
+"""
+
+
+@app.before_request
+def ensure_user_session():
+  if "user_id" not in session:
+    session["user_id"] = str(uuid.uuid4())
+
+
+@app.route("/")
+def home():
+  return render_template_string(HTML_TEMPLATE)
+
+
+@app.route("/get_chats")
+def get_chats():
+  files = sorted(
+      [f for f in os.listdir(CHATS_FOLDER) if f.endswith(".json")],
+      reverse=True,
+  )
+  result = []
+  for fname in files:
+    rec = load_chat_record(fname)
+    result.append({
+        "file": fname,
+        "title": rec["title"],
+        "image_count": len(rec["saved_images"]),
+    })
+  return jsonify(result)
+
+
+@app.route("/get_chat/<filename>")
+def get_chat(filename):
+  safe_name = secure_filename(filename)
+  filepath = os.path.join(CHATS_FOLDER, safe_name)
+  if os.path.exists(filepath):
+    rec = load_chat_record(safe_name)
+    user_id = session.get("user_id")
+    if user_id:
+      user_sessions[user_id] = list(rec["messages"])
+    return jsonify(rec)
+  return jsonify({"title": "Yeni Sohbet", "messages": [], "saved_images": []})
+
+
+@app.route("/rename_chat", methods=["POST"])
+def rename_chat():
+  req = request.json or {}
+  safe_name = secure_filename(req.get("chat_file", ""))
+  new_title = (req.get("title") or "").strip()[:45]
+  if not safe_name or not new_title:
+    return jsonify({"success": False})
+  filepath = os.path.join(CHATS_FOLDER, safe_name)
+  if not os.path.exists(filepath):
+    return jsonify({"success": False})
+  rec = load_chat_record(safe_name)
+  save_chat_record(safe_name, new_title, rec["messages"], rec["saved_images"])
+  return jsonify({"success": True, "title": new_title})
+
+
+@app.route("/new_chat", methods=["POST"])
+def new_chat_route():
+  user_id = session.get("user_id")
+  if user_id:
+    user_sessions[user_id] = []
+  return jsonify({"success": True})
+
+
+@app.route("/get_gallery")
+def get_gallery():
+  files = sorted(os.listdir(UPLOAD_FOLDER), reverse=True)
+  return jsonify(
+      [f for f in files if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
+  )
+
+
+@app.route("/uploads/<filename>")
+def send_upload(filename):
+  return send_from_directory(UPLOAD_FOLDER, secure_filename(filename))
+
+
+@app.route("/upload", methods=["POST"])
+def upload():
+  if "file" not in request.files:
+    return jsonify({"success": False})
+  file = request.files["file"]
+  if file.filename == "":
+    return jsonify({"success": False})
+
+  filename = secure_filename(
+      f"user_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file.filename}"
+  )
+  filepath = os.path.join(UPLOAD_FOLDER, filename)
+  file.save(filepath)
+  return jsonify({
+      "success": True,
+      "filename": filename,
+      "url": f"/uploads/{filename}",
+  })
+
+
+@app.route("/chat", methods=["POST"])
+def chat():
+  chat_file = None
+  try:
+    user_id = session.get("user_id")
+    req_data = request.json or {}
+    user_msg = req_data.get("message", "")
+    raw_chat_file = req_data.get("chat_file")
+    is_online = req_data.get("is_online", True)
+    coding_mode = bool(req_data.get("coding_mode", False))
+    image_data = req_data.get("image")
+
+    saved_img_rel = None
+    if image_data and image_data.startswith("data:image"):
+      try:
+        header, encoded = image_data.split(",", 1)
+        file_ext = "png" if "png" in header else "jpg"
+        img_bytes = base64.b64decode(encoded)
+        img_name = secure_filename(
+            f"chat_img_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.{file_ext}"
+        )
+        img_path = os.path.join(UPLOAD_FOLDER, img_name)
+        with open(img_path, "wb") as f:
+          f.write(img_bytes)
+        saved_img_rel = f"/uploads/{img_name}"
+      except Exception as e_img:
+        print("Görsel Kayıt Hatası:", e_img)
+
+    existing_rec = (
+        load_chat_record(raw_chat_file)
+        if raw_chat_file
+        else {"title": "", "messages": [], "saved_images": []}
+    )
+    saved_images = list(existing_rec.get("saved_images") or [])
+    if saved_img_rel and saved_img_rel not in saved_images:
+      saved_images.append(saved_img_rel)
+
+    if user_id not in user_sessions:
+      user_sessions[user_id] = list(existing_rec.get("messages") or [])
+
+    if not is_online:
+      reply = f"Çevrimdışıyız Reis! Mesaj: '{user_msg}'"
+    else:
+      reply = ask_ai_engine(
+          user_id,
+          user_msg,
+          image_data=image_data,
+          coding_mode=coding_mode,
+          saved_images=saved_images,
+      )
+
+    if raw_chat_file:
+      chat_file = secure_filename(raw_chat_file)
+    if not chat_file:
+      chat_file = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+
+    title = existing_rec.get("title") or make_default_title(
+        user_msg, bool(saved_img_rel)
+    )
+
+    user_sessions[user_id].append({
+        "sender": "user",
+        "text": user_msg if user_msg else "[Görsel Gönderildi]",
+        "image_url": saved_img_rel,
+    })
+    user_sessions[user_id].append({"sender": "bot", "text": reply})
+
+    save_chat_record(chat_file, title, user_sessions[user_id], saved_images)
+
+    return jsonify({
+        "response": reply,
+        "chat_file": chat_file,
+        "title": title,
+        "saved_images": saved_images,
+    })
+  except Exception as general_e:
+    print("GENEL HATA:", general_e)
+    return jsonify({
+        "response": (
+            "Hayrola Reis, bağlantıda ufak bir kilitlenme oldu ama buradayım"
+            " kanka!"
+        ),
+        "chat_file": chat_file,
+    })
+
+
+if __name__ == "__main__":
+  port = int(os.environ.get("PORT", 5000))
+  app.run(host="0.0.0.0", port=port)
