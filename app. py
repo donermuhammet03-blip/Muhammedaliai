@@ -16,8 +16,6 @@ from flask import (
 import requests
 from werkzeug.utils import secure_filename
 
-# Render Environment Variables üzerinden GROQ_API_KEYS okunur.
-# Birden fazla anahtar virgülle ayrılabilir: key1,key2
 env_keys = os.environ.get("GROQ_API_KEYS", "")
 RAW_API_KEYS = [k.strip() for k in env_keys.split(",") if k.strip()]
 
@@ -26,10 +24,8 @@ GROQ_API_KEYS = [
 ]
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", os.urandom(24))
+app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24).hex()
 
-# Render'da yazma izni garanti altına almak için çalışma dizini altında klasör oluşturur.
-# Kalıcı depolama gerekirse Render Disk mount yoluna (ör. /var/data) yönlendirilebilir.
 BASE_STORAGE_DIR = os.environ.get("STORAGE_DIR", os.getcwd())
 UPLOAD_FOLDER = os.path.join(BASE_STORAGE_DIR, "uploads")
 CHATS_FOLDER = os.path.join(BASE_STORAGE_DIR, "chats")
@@ -38,6 +34,16 @@ os.makedirs(CHATS_FOLDER, exist_ok=True)
 
 user_sessions = {}
 _model_cache = {"fetched_at": 0, "models": []}
+
+
+def _get_uid():
+  uid = session.get("user_id")
+  if not uid:
+    uid = str(uuid.uuid4())
+    session["user_id"] = uid
+  if uid not in user_sessions:
+    user_sessions[uid] = []
+  return uid
 
 
 def get_system_persona(coding_mode=False):
@@ -110,7 +116,10 @@ def make_default_title(user_msg, has_image=False):
 
 
 def save_chat_record(chat_file, title, messages_list, saved_images):
-  safe_name = secure_filename(chat_file)
+  os.makedirs(CHATS_FOLDER, exist_ok=True)
+  safe_name = secure_filename(chat_file) or f"{uuid.uuid4().hex[:8]}.json"
+  if not safe_name.endswith(".json"):
+    safe_name += ".json"
   filepath = os.path.join(CHATS_FOLDER, safe_name)
   payload = {
       "title": title or "Yeni Sohbet",
@@ -124,18 +133,24 @@ def save_chat_record(chat_file, title, messages_list, saved_images):
 
 
 def load_chat_record(chat_file):
-  safe_name = secure_filename(chat_file)
+  safe_name = secure_filename(chat_file or "")
+  if not safe_name:
+    return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
   filepath = os.path.join(CHATS_FOLDER, safe_name)
   if not os.path.exists(filepath):
     return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
-  with open(filepath, "r", encoding="utf-8") as f:
-    raw = json.load(f)
+  try:
+    with open(filepath, "r", encoding="utf-8") as f:
+      raw = json.load(f)
+  except Exception:
+    return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+
   if isinstance(raw, list):
     first_user = next(
         (
             m.get("text", "").split("<br>")[0]
             for m in raw
-            if m.get("sender") == "user"
+            if isinstance(m, dict) and m.get("sender") == "user"
         ),
         "",
     )
@@ -149,11 +164,13 @@ def load_chat_record(chat_file):
         "messages": raw,
         "saved_images": imgs,
     }
-  return {
-      "title": raw.get("title") or "Yeni Sohbet",
-      "messages": raw.get("messages") or [],
-      "saved_images": raw.get("saved_images") or [],
-  }
+  if isinstance(raw, dict):
+    return {
+        "title": raw.get("title") or "Yeni Sohbet",
+        "messages": raw.get("messages") or [],
+        "saved_images": raw.get("saved_images") or [],
+    }
+  return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
 
 
 def ask_ai_engine(
@@ -1352,6 +1369,7 @@ def home():
 
 @app.route("/get_chats")
 def get_chats():
+  os.makedirs(CHATS_FOLDER, exist_ok=True)
   files = sorted(
       [f for f in os.listdir(CHATS_FOLDER) if f.endswith(".json")],
       reverse=True,
@@ -1373,9 +1391,8 @@ def get_chat(filename):
   filepath = os.path.join(CHATS_FOLDER, safe_name)
   if os.path.exists(filepath):
     rec = load_chat_record(safe_name)
-    user_id = session.get("user_id")
-    if user_id:
-      user_sessions[user_id] = list(rec["messages"])
+    uid = _get_uid()
+    user_sessions[uid] = list(rec["messages"])
     return jsonify(rec)
   return jsonify({"title": "Yeni Sohbet", "messages": [], "saved_images": []})
 
@@ -1397,14 +1414,14 @@ def rename_chat():
 
 @app.route("/new_chat", methods=["POST"])
 def new_chat_route():
-  user_id = session.get("user_id")
-  if user_id:
-    user_sessions[user_id] = []
+  uid = _get_uid()
+  user_sessions[uid] = []
   return jsonify({"success": True})
 
 
 @app.route("/get_gallery")
 def get_gallery():
+  os.makedirs(UPLOAD_FOLDER, exist_ok=True)
   files = sorted(os.listdir(UPLOAD_FOLDER), reverse=True)
   return jsonify(
       [f for f in files if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
@@ -1424,6 +1441,7 @@ def upload():
   if file.filename == "":
     return jsonify({"success": False})
 
+  os.makedirs(UPLOAD_FOLDER, exist_ok=True)
   filename = secure_filename(
       f"user_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file.filename}"
   )
@@ -1440,7 +1458,7 @@ def upload():
 def chat():
   chat_file = None
   try:
-    user_id = session.get("user_id")
+    uid = _get_uid()
     req_data = request.json or {}
     user_msg = req_data.get("message", "")
     raw_chat_file = req_data.get("chat_file")
@@ -1451,6 +1469,7 @@ def chat():
     saved_img_rel = None
     if image_data and image_data.startswith("data:image"):
       try:
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
         header, encoded = image_data.split(",", 1)
         file_ext = "png" if "png" in header else "jpg"
         img_bytes = base64.b64decode(encoded)
@@ -1473,14 +1492,14 @@ def chat():
     if saved_img_rel and saved_img_rel not in saved_images:
       saved_images.append(saved_img_rel)
 
-    if user_id not in user_sessions:
-      user_sessions[user_id] = list(existing_rec.get("messages") or [])
+    if not user_sessions[uid] and existing_rec.get("messages"):
+      user_sessions[uid] = list(existing_rec.get("messages") or [])
 
     if not is_online:
       reply = f"Çevrimdışıyız Reis! Mesaj: '{user_msg}'"
     else:
       reply = ask_ai_engine(
-          user_id,
+          uid,
           user_msg,
           image_data=image_data,
           coding_mode=coding_mode,
@@ -1496,14 +1515,14 @@ def chat():
         user_msg, bool(saved_img_rel)
     )
 
-    user_sessions[user_id].append({
+    user_sessions[uid].append({
         "sender": "user",
         "text": user_msg if user_msg else "[Görsel Gönderildi]",
         "image_url": saved_img_rel,
     })
-    user_sessions[user_id].append({"sender": "bot", "text": reply})
+    user_sessions[uid].append({"sender": "bot", "text": reply})
 
-    save_chat_record(chat_file, title, user_sessions[user_id], saved_images)
+    save_chat_record(chat_file, title, user_sessions[uid], saved_images)
 
     return jsonify({
         "response": reply,
