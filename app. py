@@ -4,6 +4,7 @@ import json
 import os
 import time
 import uuid
+
 from flask import (
     Flask,
     jsonify,
@@ -15,21 +16,23 @@ from flask import (
 import requests
 from werkzeug.utils import secure_filename
 
-RAW_API_KEYS = [
-    "Gsk_OBqurhnuMEqYFy3G68tgWGdyb3FYUTt1aHUT1SOm4LFo4sUlYsEk",
-]
+# Render Environment Variables üzerinden GROQ_API_KEYS okunur.
+# Birden fazla anahtar virgülle ayrılabilir: key1,key2
+env_keys = os.environ.get("GROQ_API_KEYS", "")
+RAW_API_KEYS = [k.strip() for k in env_keys.split(",") if k.strip()]
 
 GROQ_API_KEYS = [
-    ("gsk_" + k.strip()[4:]) if k.strip().startswith("Gsk_") else k.strip()
-    for k in RAW_API_KEYS
-    if k.strip()
+    ("gsk_" + k[4:]) if k.startswith("Gsk_") else k for k in RAW_API_KEYS
 ]
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", os.urandom(24))
 
-UPLOAD_FOLDER = os.path.abspath("uploads")
-CHATS_FOLDER = os.path.abspath("chats")
+# Render'da yazma izni garanti altına almak için çalışma dizini altında klasör oluşturur.
+# Kalıcı depolama gerekirse Render Disk mount yoluna (ör. /var/data) yönlendirilebilir.
+BASE_STORAGE_DIR = os.environ.get("STORAGE_DIR", os.getcwd())
+UPLOAD_FOLDER = os.path.join(BASE_STORAGE_DIR, "uploads")
+CHATS_FOLDER = os.path.join(BASE_STORAGE_DIR, "chats")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(CHATS_FOLDER, exist_ok=True)
 
@@ -66,6 +69,9 @@ def get_active_groq_models():
   now = time.time()
   if _model_cache["models"] and (now - _model_cache["fetched_at"]) < 600:
     return _model_cache["models"]
+
+  if not GROQ_API_KEYS:
+    return []
 
   discovered = []
   for api_key in GROQ_API_KEYS:
@@ -153,6 +159,12 @@ def load_chat_record(chat_file):
 def ask_ai_engine(
     user_id, prompt_text, image_data=None, coding_mode=False, saved_images=None
 ):
+  if not GROQ_API_KEYS:
+    return (
+        "Reis Render ayarlarında GROQ_API_KEYS tanımlı değil, ortam"
+        " değişkenini ekleyip tekrar deneyelim kanka!"
+    )
+
   if user_id not in user_sessions:
     user_sessions[user_id] = []
 
@@ -1508,3 +1520,8 @@ def chat():
         ),
         "chat_file": chat_file,
     })
+
+
+if __name__ == "__main__":
+  port = int(os.environ.get("PORT", 5000))
+  app.run(host="0.0.0.0", port=port)
