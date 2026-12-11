@@ -2,4 +2,4 @@ flask
 groq
 requests
 werkzeug
-gunitorn
+gunicorn
