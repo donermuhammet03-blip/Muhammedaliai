@@ -434,7 +434,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             color: #fff;
             border: none;
             border-radius: 8px;
-            padding: 3px 9px;
+            padding: 4px 10px;
             font-size: 11px;
             font-weight: bold;
             cursor: pointer;
@@ -506,7 +506,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         #runnerPreviewFrame {
             width: 100%;
-            height: 210px;
+            height: 220px;
             background: #ffffff;
             border: 1px solid #444;
             border-radius: 12px;
@@ -521,7 +521,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             font-family: Consolas, Monaco, 'Courier New', monospace;
             font-size: 12px;
             white-space: pre-wrap;
-            max-height: 190px;
+            max-height: 200px;
             overflow-y: auto;
         }
         #runnerFixNote {
@@ -836,44 +836,92 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             return fetch(url, Object.assign({}, options, { headers }));
         }
 
-        const runnableSnippets = [];
+        window.__CODE_SNIPPETS__ = [];
         let activeRunnerLang = "html";
         let lastRunnerErrorText = "";
+        let activeBlobUrl = null;
+
+        function registerCodeSnippet(lang, code) {
+            const idx = window.__CODE_SNIPPETS__.length;
+            window.__CODE_SNIPPETS__.push({ lang: lang || "html", code: code || "" });
+            return idx;
+        }
 
         function openCodeRunner(idx) {
-            const item = runnableSnippets[idx];
-            if (!item) return;
+            const item = window.__CODE_SNIPPETS__[idx];
+            if (!item) {
+                alert("Kod verisi bulunamadı Reis.");
+                return;
+            }
             activeRunnerLang = (item.lang || "html").toLowerCase();
             lastRunnerErrorText = "";
             const note = document.getElementById("runnerFixNote");
             if (note) { note.style.display = "none"; note.innerText = ""; }
             document.getElementById("runnerTitle").innerText = "▶️ Kod Oynatıcı (" + (item.lang || "kod") + ")";
             document.getElementById("runnerCodeEditor").value = item.code;
-            document.getElementById("codeRunnerModal").style.display = "flex";
+            const modal = document.getElementById("codeRunnerModal");
+            modal.style.display = "flex";
             executeRunnerCode();
         }
 
         function closeCodeRunner() {
-            document.getElementById("codeRunnerModal").style.display = "none";
-            document.getElementById("runnerPreviewFrame").srcdoc = "";
+            const modal = document.getElementById("codeRunnerModal");
+            if (modal) modal.style.display = "none";
+            const frame = document.getElementById("runnerPreviewFrame");
+            if (frame) {
+                frame.removeAttribute("src");
+                frame.srcdoc = "";
+            }
+            if (activeBlobUrl) {
+                try { URL.revokeObjectURL(activeBlobUrl); } catch (_) {}
+                activeBlobUrl = null;
+            }
         }
 
         function setRunnerError(errMsg) {
             lastRunnerErrorText = errMsg || "";
         }
 
+        function loadIntoFrame(frame, htmlString) {
+            if (activeBlobUrl) {
+                try { URL.revokeObjectURL(activeBlobUrl); } catch (_) {}
+                activeBlobUrl = null;
+            }
+            try {
+                const blob = new Blob([htmlString], { type: "text/html;charset=utf-8" });
+                activeBlobUrl = URL.createObjectURL(blob);
+                frame.removeAttribute("srcdoc");
+                frame.src = activeBlobUrl;
+            } catch (_) {
+                frame.removeAttribute("src");
+                frame.srcdoc = htmlString;
+            }
+        }
+
         function executeRunnerCode() {
             const code = document.getElementById("runnerCodeEditor").value || "";
             const frame = document.getElementById("runnerPreviewFrame");
             const consoleBox = document.getElementById("runnerConsoleOutput");
+            const note = document.getElementById("runnerFixNote");
             const lang = activeRunnerLang;
             lastRunnerErrorText = "";
 
-            if (lang === "js" || lang === "javascript") {
+            if (!code.trim()) {
+                if (note) {
+                    note.style.display = "block";
+                    note.innerText = "Çalıştırılacak kod boş Reis.";
+                }
+                return;
+            }
+
+            const looksLikeHtml = /<!doctype|<html|<body|<canvas|<div|<button|<h[1-6]|<script/i.test(code);
+            const isJsMode = (lang === "js" || lang === "javascript" || lang === "node") && !looksLikeHtml;
+
+            if (isJsMode) {
                 frame.style.display = "none";
                 consoleBox.style.display = "block";
                 consoleBox.innerText = "Çalışıyor...\n";
-                const wrappedHtml = `<!DOCTYPE html><html><body><script>
+                const wrappedHtml = `<!DOCTYPE html><html><body style="background:#111;color:#0f0;font-family:monospace;padding:12px;"><script>
                     (function(){
                         const logs = [];
                         const origLog = console.log;
@@ -906,11 +954,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                         }
                     })();
                 <\/script></body></html>`;
-                frame.srcdoc = wrappedHtml;
+                loadIntoFrame(frame, wrappedHtml);
             } else if (lang === "css") {
                 frame.style.display = "block";
                 consoleBox.style.display = "none";
-                frame.srcdoc = `<!DOCTYPE html><html><head><style>${code}</style></head><body><div class="box" style="padding:20px;font-family:sans-serif;"><h3>CSS Önizleme Reis</h3><p>Stil kuralları bu kutuda oynatılıyor.</p><button>Buton</button></div></body></html>`;
+                const cssDoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${code}</style></head><body><div class="box" style="padding:20px;font-family:sans-serif;"><h3>CSS Önizleme Reis</h3><p>Stil kuralları bu kutuda oynatılıyor.</p><button>Buton</button></div></body></html>`;
+                loadIntoFrame(frame, cssDoc);
             } else {
                 frame.style.display = "block";
                 consoleBox.style.display = "none";
@@ -930,7 +979,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 } else {
                     doc = errHook + doc;
                 }
-                frame.srcdoc = doc;
+                loadIntoFrame(frame, doc);
             }
         }
 
@@ -1545,17 +1594,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         function formatBotText(raw) {
             const text = String(raw || "");
-            const codeRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
+            const codeRegex = /```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)```/g;
             let result = "";
             let lastIndex = 0;
             let match;
 
             while ((match = codeRegex.exec(text)) !== null) {
                 result += escapeHtml(text.slice(lastIndex, match.index)).replace(/\n/g, "<br>");
-                const lang = (match[1] || "kod").trim();
+                const lang = (match[1] || "html").trim();
                 const codeBody = match[2].replace(/\n$/, "");
-                const snipIdx = runnableSnippets.length;
-                runnableSnippets.push({ lang, code: codeBody });
+                const snipIdx = registerCodeSnippet(lang, codeBody);
 
                 result += `
                     <div class="code-block-wrap">
