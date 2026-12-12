@@ -94,15 +94,18 @@ def get_system_persona(coding_mode=False):
   if coding_mode:
     return (
         base_rules
-        + " Şu an KODLAMA MODUNDASIN: Kullanıcının istediği kodu veya teknik"
-        " çözümü net, çalışır, eksiksiz ve anlaşılır yaz; hataları bul ve"
-        " sebebini açıkla. Kod bloklarını düzgün biçimlendir ve kısa,"
-        " samimi kanka açıklamaları ekle."
+        + " Şu an KODLAMA MODUNDASIN: Kullanıcı bir kod, oyun veya hata"
+        " paylaştığında 'şunu kontrol et' diye topu kullanıcıya atma; hatanın"
+        " gerçek sebebini tek cümlede net söyle ve doğrudan hatası giderilmiş,"
+        " eksiksiz, çalışır TAM KODU ``` dil ... ``` bloğu içinde ver. Kodu"
+        " yarım bırakma veya kesme."
     )
   return (
       base_rules
       + " Kullanıcı fotoğraf gönderdiyse fotoğrafı çok dikkatli incele ve ne"
-      " olduğunu kanka tarzında anlat. Cevapların kısa, net ve doğal olsun."
+      " olduğunu kanka tarzında anlat. Kod istenirse veya hata düzeltmesi"
+      " sorulursa doğrudan düzeltilmiş tam kodu ``` dil ... ``` bloğunda"
+      " ver. Cevapların kısa, net ve doğal olsun."
   )
 
 
@@ -236,10 +239,12 @@ def ask_ai_engine(
         ),
     })
 
-  for h in history_list[-10:]:
+  for h in history_list[-6:]:
     role = "user" if h.get("sender") == "user" else "assistant"
     clean_text = h.get("text", "").split("<br>")[0]
     if clean_text and clean_text != "[Görsel Gönderildi]":
+      if len(clean_text) > 650:
+        clean_text = clean_text[:650] + "... [kısaltıldı]"
       messages.append({"role": role, "content": clean_text})
 
   url = "https://api.groq.com/openai/v1/chat/completions"
@@ -346,9 +351,10 @@ def ask_ai_engine(
         payload = {
             "model": model_name,
             "messages": messages,
-            "temperature": 0.25 if coding_mode else 0.7,
+            "temperature": 0.2 if coding_mode else 0.65,
+            "max_tokens": 4096 if coding_mode else 1500,
         }
-        resp = requests.post(url, headers=headers, json=payload, timeout=20)
+        resp = requests.post(url, headers=headers, json=payload, timeout=25)
         if resp.status_code == 200:
           reply = resp.json()["choices"][0]["message"]["content"].strip()
           if "reis" not in reply.lower():
@@ -434,6 +440,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             cursor: pointer;
         }
         .btn-play-code:hover { background: #218838; }
+        .btn-fix-code {
+            background: #ff9800;
+            color: #000;
+            border: none;
+            border-radius: 8px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-fix-code:hover { background: #e68900; }
         .code-block-wrap pre {
             margin: 0;
             padding: 8px 10px;
@@ -489,7 +506,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         #runnerPreviewFrame {
             width: 100%;
-            height: 220px;
+            height: 210px;
             background: #ffffff;
             border: 1px solid #444;
             border-radius: 12px;
@@ -504,8 +521,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             font-family: Consolas, Monaco, 'Courier New', monospace;
             font-size: 12px;
             white-space: pre-wrap;
-            max-height: 200px;
+            max-height: 190px;
             overflow-y: auto;
+        }
+        #runnerFixNote {
+            font-size: 12px;
+            color: #ffcc00;
+            background: rgba(255, 152, 0, 0.12);
+            border: 1px solid rgba(255, 152, 0, 0.35);
+            border-radius: 10px;
+            padding: 8px 10px;
+            display: none;
+            line-height: 1.4;
         }
 
         .top-bar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 36px; margin-bottom: 10px; padding-right: 92px; padding-left: 92px; }
@@ -714,13 +741,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <div id="codeRunnerModal" onclick="if(event.target===this) closeCodeRunner()">
         <div class="code-runner-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <strong id="runnerTitle" style="color:#00ff88; font-size:14px;">▶️ Kod Oynatıcı</strong>
-                <div style="display:flex; gap:6px;">
-                    <button class="btn-play-code" onclick="executeRunnerCode()">🔄 Oynat</button>
-                    <button class="btn-red" style="padding:5px 10px; font-size:12px;" onclick="closeCodeRunner()">✕</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                <strong id="runnerTitle" style="color:#00ff88; font-size:13px;">▶️ Kod Oynatıcı</strong>
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                    <button type="button" class="btn-play-code" onclick="executeRunnerCode()">🔄 Oynat</button>
+                    <button type="button" class="btn-fix-code" id="btnFixCodeInRunner" onclick="fixRunnerCodeWithAI()">🔧 Hatayı Bul & Düzelt</button>
+                    <button type="button" class="btn-audio" onclick="sendRunnerCodeToChat()">💬 Sohbete At</button>
+                    <button type="button" class="btn-red" style="padding:4px 9px; font-size:11px;" onclick="closeCodeRunner()">✕</button>
                 </div>
             </div>
+            <div id="runnerFixNote"></div>
             <textarea id="runnerCodeEditor" spellcheck="false"></textarea>
             <iframe id="runnerPreviewFrame" sandbox="allow-scripts"></iframe>
             <div id="runnerConsoleOutput"></div>
@@ -808,11 +838,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         const runnableSnippets = [];
         let activeRunnerLang = "html";
+        let lastRunnerErrorText = "";
 
         function openCodeRunner(idx) {
             const item = runnableSnippets[idx];
             if (!item) return;
             activeRunnerLang = (item.lang || "html").toLowerCase();
+            lastRunnerErrorText = "";
+            const note = document.getElementById("runnerFixNote");
+            if (note) { note.style.display = "none"; note.innerText = ""; }
             document.getElementById("runnerTitle").innerText = "▶️ Kod Oynatıcı (" + (item.lang || "kod") + ")";
             document.getElementById("runnerCodeEditor").value = item.code;
             document.getElementById("codeRunnerModal").style.display = "flex";
@@ -824,11 +858,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             document.getElementById("runnerPreviewFrame").srcdoc = "";
         }
 
+        function setRunnerError(errMsg) {
+            lastRunnerErrorText = errMsg || "";
+        }
+
         function executeRunnerCode() {
             const code = document.getElementById("runnerCodeEditor").value || "";
             const frame = document.getElementById("runnerPreviewFrame");
             const consoleBox = document.getElementById("runnerConsoleOutput");
             const lang = activeRunnerLang;
+            lastRunnerErrorText = "";
 
             if (lang === "js" || lang === "javascript") {
                 frame.style.display = "none";
@@ -839,28 +878,31 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                         const logs = [];
                         const origLog = console.log;
                         const origErr = console.error;
-                        function send(){ parent.postMessage({ type: 'runner_log', logs: logs }, '*'); }
+                        function send(err){ parent.postMessage({ type: 'runner_log', logs: logs, error: err || '' }, '*'); }
                         console.log = function(...args){
                             logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' '));
-                            send();
+                            send('');
                             origLog.apply(console, args);
                         };
                         console.error = function(...args){
-                            logs.push('HATA: ' + args.map(a => String(a)).join(' '));
-                            send();
+                            const m = 'HATA: ' + args.map(a => String(a)).join(' ');
+                            logs.push(m);
+                            send(m);
                             origErr.apply(console, args);
                         };
                         window.onerror = function(msg, line){
-                            logs.push('HATA (Satır ' + line + '): ' + msg);
-                            send();
+                            const m = 'HATA (Satır ' + line + '): ' + msg;
+                            logs.push(m);
+                            send(m);
                         };
                         try {
                             const res = (function(){ ${code} })();
                             if (res !== undefined) { logs.push('Sonuç: ' + String(res)); }
-                            send();
+                            send('');
                         } catch (e) {
-                            logs.push('HATA: ' + e.message);
-                            send();
+                            const m = 'HATA: ' + e.message;
+                            logs.push(m);
+                            send(m);
                         }
                     })();
                 <\/script></body></html>`;
@@ -873,18 +915,121 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 frame.style.display = "block";
                 consoleBox.style.display = "none";
                 let doc = code;
+                const errHook = `<script>
+                    window.onerror = function(msg, src, line){
+                        parent.postMessage({ type: 'runner_log', logs: [], error: 'HATA (Satır ' + line + '): ' + msg }, '*');
+                    };
+                    window.addEventListener('unhandledrejection', function(ev){
+                        parent.postMessage({ type: 'runner_log', logs: [], error: 'HATA: ' + (ev.reason && ev.reason.message ? ev.reason.message : ev.reason) }, '*');
+                    });
+                <\/script>`;
                 if (!/<html[\s>]/i.test(doc)) {
-                    doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>body{font-family:sans-serif;margin:10px;}</style></head><body>${doc}</body></html>`;
+                    doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">${errHook}<style>body{font-family:sans-serif;margin:10px;}</style></head><body>${doc}</body></html>`;
+                } else if (/<body[\s>]/i.test(doc)) {
+                    doc = doc.replace(/<body([^>]*)>/i, `<body$1>${errHook}`);
+                } else {
+                    doc = errHook + doc;
                 }
                 frame.srcdoc = doc;
             }
         }
 
+        function extractCodeFromReply(replyText) {
+            const match = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/.exec(String(replyText || ""));
+            if (!match) return null;
+            return {
+                lang: (match[1] || activeRunnerLang || "html").trim(),
+                code: match[2].replace(/\n$/, "")
+            };
+        }
+
+        function fixRunnerCodeWithAI() {
+            const currentCode = document.getElementById("runnerCodeEditor").value || "";
+            if (!currentCode.trim()) return;
+
+            const fixBtn = document.getElementById("btnFixCodeInRunner");
+            const note = document.getElementById("runnerFixNote");
+            const consoleBox = document.getElementById("runnerConsoleOutput");
+            const errInfo = lastRunnerErrorText || (consoleBox && consoleBox.style.display !== "none" ? consoleBox.innerText : "");
+
+            if (fixBtn) { fixBtn.disabled = true; fixBtn.innerText = "⏳ Düzeltiliyor..."; }
+            if (note) {
+                note.style.display = "block";
+                note.innerText = "Hatayı analiz edip düzeltilmiş kodu hazırlıyorum Reis...";
+            }
+
+            const promptForFix =
+                `Aşağıdaki ${activeRunnerLang} kodundaki hatayı bul ve doğrudan çalışır, eksiksiz DÜZELTİLMİŞ TAM KODU tek bir \`\`\`${activeRunnerLang}\n...\n\`\`\` bloğu içinde ver. Kodu yarım bırakma ve 'şunu kontrol et' deme.\n` +
+                (errInfo ? `Görülen hata: ${errInfo}\n` : "") +
+                `Kod:\n\`\`\`${activeRunnerLang}\n${currentCode}\n\`\`\``;
+
+            apiFetch("/chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    message: promptForFix,
+                    chat_file: currentChatFile,
+                    is_online: isOnline,
+                    coding_mode: true,
+                    client_uid: CLIENT_UID
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (fixBtn) { fixBtn.disabled = false; fixBtn.innerText = "🔧 Hatayı Bul & Düzelt"; }
+                const reply = data.response || "";
+                if (data.chat_file) currentChatFile = data.chat_file;
+                if (data.title) currentChatTitle = data.title;
+                updateChatHeaderUI();
+
+                const extracted = extractCodeFromReply(reply);
+                if (extracted && extracted.code) {
+                    activeRunnerLang = (extracted.lang || activeRunnerLang).toLowerCase();
+                    document.getElementById("runnerTitle").innerText = "▶️ Kod Oynatıcı (" + activeRunnerLang + ")";
+                    document.getElementById("runnerCodeEditor").value = extracted.code;
+                    const explanation = reply.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, "").trim();
+                    if (note) {
+                        note.style.display = "block";
+                        note.innerText = explanation || "Hata giderildi ve kod güncellendi Reis!";
+                    }
+                    executeRunnerCode();
+                } else if (note) {
+                    note.style.display = "block";
+                    note.innerText = reply || "Düzeltme yanıtı alınamadı Reis.";
+                }
+                loadChatList();
+            })
+            .catch(() => {
+                if (fixBtn) { fixBtn.disabled = false; fixBtn.innerText = "🔧 Hatayı Bul & Düzelt"; }
+                if (note) {
+                    note.style.display = "block";
+                    note.innerText = "Bağlantı hatası oldu Reis, tekrar dene.";
+                }
+            });
+        }
+
+        function sendRunnerCodeToChat() {
+            const currentCode = document.getElementById("runnerCodeEditor").value || "";
+            if (!currentCode.trim()) return;
+            closeCodeRunner();
+            openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
+            document.getElementById("userInput").value = "Bu kodu incele ve geliştir:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
+            sendMsg(false);
+        }
+
         window.addEventListener("message", (event) => {
             if (event.data && event.data.type === "runner_log") {
                 const consoleBox = document.getElementById("runnerConsoleOutput");
-                if (consoleBox) {
-                    consoleBox.innerText = (event.data.logs || []).join("\n") || "(Çıktı yok)";
+                if (consoleBox && consoleBox.style.display !== "none") {
+                    consoleBox.innerText = (event.data.logs || []).join("\n") || (event.data.error ? event.data.error : "(Çıktı yok)");
+                }
+                if (event.data.error) {
+                    setRunnerError(event.data.error);
+                    const note = document.getElementById("runnerFixNote");
+                    if (note) {
+                        note.style.display = "block";
+                        note.innerText = event.data.error + " — İstersen '🔧 Hatayı Bul & Düzelt' butonuna bas Reis.";
+                    }
                 }
             }
         });
@@ -1359,7 +1504,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
             document.querySelectorAll(".nav-tabs .tab-btn:not(.robot-shortcut-btn)").forEach(b => b.classList.remove("active"));
             document.getElementById(tabId).classList.add("active");
-            btn.classList.add("active");
+            if (btn) btn.classList.add("active");
             if(tabId === "galleryTab") loadGallery();
         }
 
