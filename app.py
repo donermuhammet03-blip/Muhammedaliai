@@ -36,27 +36,43 @@ user_sessions = {}
 _model_cache = {"fetched_at": 0, "models": []}
 
 
+def _clean_uid(raw_uid):
+  if not raw_uid:
+    return None
+  cleaned = secure_filename(str(raw_uid).strip())
+  if len(cleaned) < 8 or len(cleaned) > 64:
+    return None
+  return cleaned
+
+
 def _get_uid():
-  uid = session.get("user_id")
+  req_uid = _clean_uid(request.headers.get("X-Client-Id"))
+  if not req_uid and request.is_json:
+    try:
+      req_uid = _clean_uid((request.json or {}).get("client_uid"))
+    except Exception:
+      req_uid = None
+  if not req_uid:
+    req_uid = _clean_uid(request.args.get("client_uid"))
+
+  uid = req_uid or _clean_uid(session.get("user_id"))
   if not uid:
     uid = str(uuid.uuid4())
-    session["user_id"] = uid
-  safe_uid = secure_filename(uid) or str(uuid.uuid4())
-  session["user_id"] = safe_uid
-  if safe_uid not in user_sessions:
-    user_sessions[safe_uid] = []
-  return safe_uid
+  session["user_id"] = uid
+  if uid not in user_sessions:
+    user_sessions[uid] = []
+  return uid
 
 
 def _get_user_chats_dir(uid=None):
-  target_uid = secure_filename(uid or _get_uid())
+  target_uid = _clean_uid(uid) or _get_uid()
   user_dir = os.path.join(CHATS_ROOT, target_uid)
   os.makedirs(user_dir, exist_ok=True)
   return user_dir
 
 
 def _get_user_uploads_dir(uid=None):
-  target_uid = secure_filename(uid or _get_uid())
+  target_uid = _clean_uid(uid) or _get_uid()
   user_dir = os.path.join(UPLOAD_ROOT, target_uid)
   os.makedirs(user_dir, exist_ok=True)
   return user_dir
@@ -643,6 +659,31 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <script>
+        const CLIENT_STORAGE_KEY = "muhammed_ali_ai_client_uid_v1";
+        function getOrCreateClientUid() {
+            try {
+                let saved = localStorage.getItem(CLIENT_STORAGE_KEY);
+                if (saved && /^[a-zA-Z0-9_-]{8,64}$/.test(saved)) {
+                    return saved;
+                }
+                let generated = (window.crypto && crypto.randomUUID)
+                    ? crypto.randomUUID().replace(/-/g, "")
+                    : ("uid_" + Date.now() + "_" + Math.random().toString(36).slice(2, 12));
+                localStorage.setItem(CLIENT_STORAGE_KEY, generated);
+                return generated;
+            } catch (_) {
+                return "uid_fallback_session";
+            }
+        }
+        const CLIENT_UID = getOrCreateClientUid();
+
+        function apiFetch(url, options = {}) {
+            const headers = Object.assign({}, options.headers || {}, {
+                "X-Client-Id": CLIENT_UID
+            });
+            return fetch(url, Object.assign({}, options, { headers }));
+        }
+
         let chatHistory = [];
         let savedImages = [];
         let currentChatFile = null;
@@ -773,10 +814,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (nextTitle === null) return;
             const trimmed = nextTitle.trim();
             if (!trimmed) return;
-            fetch("/rename_chat", {
+            apiFetch("/rename_chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ chat_file: filename, title: trimmed })
+                body: JSON.stringify({ chat_file: filename, title: trimmed, client_uid: CLIENT_UID })
             })
             .then(r => r.json())
             .then(data => {
@@ -1048,10 +1089,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             closeRobotModal();
             document.getElementById("robotBubble").innerText = sentImage ? "Fotoğrafa bakıyorum Reis... 🔍" : "Düşünüyorum Reis... ⏳";
             setRobotThinking(true, sentImage);
-            fetch("/chat", {
+            apiFetch("/chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ message: promptText, chat_file: currentChatFile, is_online: isOnline, coding_mode: isCodingMode, image: sentImage })
+                body: JSON.stringify({ message: promptText, chat_file: currentChatFile, is_online: isOnline, coding_mode: isCodingMode, image: sentImage, client_uid: CLIENT_UID })
             })
             .then(res => res.json())
             .then(data => {
@@ -1079,7 +1120,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         function loadChatList() {
-            fetch("/get_chats").then(r=>r.json()).then(items=>{
+            apiFetch("/get_chats").then(r=>r.json()).then(items=>{
                 chatsMeta = Array.isArray(items) ? items : [];
                 let s = document.getElementById("chatSelect");
                 s.innerHTML = '<option value="">Sohbet Seç...</option>';
@@ -1096,7 +1137,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function loadChat(filename) {
             if(!filename) return;
             currentChatFile = filename;
-            fetch("/get_chat/" + filename).then(r=>r.json()).then(data=>{
+            apiFetch("/get_chat/" + encodeURIComponent(filename)).then(r=>r.json()).then(data=>{
                 chatHistory = data.messages || [];
                 savedImages = data.saved_images || [];
                 currentChatTitle = data.title || filename;
@@ -1227,7 +1268,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 if(timerElem) timerElem.innerText = `${elapsed}s`;
             }, 100);
 
-            fetch("/chat", {
+            apiFetch("/chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({
@@ -1235,7 +1276,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     chat_file: currentChatFile,
                     is_online: isOnline,
                     coding_mode: isCodingMode,
-                    image: sentImage
+                    image: sentImage,
+                    client_uid: CLIENT_UID
                 })
             })
             .then(res => res.json())
@@ -1294,10 +1336,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
             setRobotThinking(true, imageData);
 
-            fetch("/chat", {
+            apiFetch("/chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ message: msg, image: imageData, is_online: isOnline, coding_mode: isCodingMode })
+                body: JSON.stringify({ message: msg, image: imageData, is_online: isOnline, coding_mode: isCodingMode, client_uid: CLIENT_UID })
             })
             .then(res => res.json())
             .then(data => {
@@ -1320,7 +1362,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             currentChatTitle = "Yeni Sohbet";
             clearChatImage();
             updateChatHeaderUI();
-            fetch("/new_chat", { method: "POST" }).catch(() => {});
+            apiFetch("/new_chat", { method: "POST" }).catch(() => {});
             document.getElementById("chatbox").innerHTML = "<div class='msg-bot'>Yeni sohbet açıldı Reis!</div>";
         }
 
@@ -1351,21 +1393,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (fileInput.files.length === 0) return;
             let formData = new FormData();
             formData.append("file", fileInput.files[0]);
-            fetch("/upload", { method: "POST", body: formData })
+            apiFetch("/upload", { method: "POST", body: formData })
             .then(r => r.json())
             .then(data => { if(data.success) loadGallery(); else alert("Yüklenemedi Reis."); });
         }
 
         function loadGallery() {
-            fetch("/get_gallery").then(r=>r.json()).then(files=>{
+            apiFetch("/get_gallery").then(r=>r.json()).then(files=>{
                 let grid = document.getElementById("galleryGrid");
                 grid.innerHTML = "";
                 if(files.length === 0) { grid.innerHTML = "<p style='grid-column: span 2;'>Fotoğraf yok Reis.</p>"; return; }
                 files.forEach(f=>{
                     grid.innerHTML += `
                         <div class="gallery-card">
-                            <img src="/uploads/${f}">
-                            <a class="btn-dl" href="/uploads/${f}" download>📥 İndir</a>
+                            <img src="/uploads/${f}?client_uid=${encodeURIComponent(CLIENT_UID)}">
+                            <a class="btn-dl" href="/uploads/${f}?client_uid=${encodeURIComponent(CLIENT_UID)}" download>📥 İndir</a>
                         </div>`;
                 });
             });
