@@ -27,10 +27,10 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24).hex()
 
 BASE_STORAGE_DIR = os.environ.get("STORAGE_DIR", os.getcwd())
-UPLOAD_FOLDER = os.path.join(BASE_STORAGE_DIR, "uploads")
-CHATS_FOLDER = os.path.join(BASE_STORAGE_DIR, "chats")
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-os.makedirs(CHATS_FOLDER, exist_ok=True)
+UPLOAD_ROOT = os.path.join(BASE_STORAGE_DIR, "uploads")
+CHATS_ROOT = os.path.join(BASE_STORAGE_DIR, "chats")
+os.makedirs(UPLOAD_ROOT, exist_ok=True)
+os.makedirs(CHATS_ROOT, exist_ok=True)
 
 user_sessions = {}
 _model_cache = {"fetched_at": 0, "models": []}
@@ -41,9 +41,25 @@ def _get_uid():
   if not uid:
     uid = str(uuid.uuid4())
     session["user_id"] = uid
-  if uid not in user_sessions:
-    user_sessions[uid] = []
-  return uid
+  safe_uid = secure_filename(uid) or str(uuid.uuid4())
+  session["user_id"] = safe_uid
+  if safe_uid not in user_sessions:
+    user_sessions[safe_uid] = []
+  return safe_uid
+
+
+def _get_user_chats_dir(uid=None):
+  target_uid = secure_filename(uid or _get_uid())
+  user_dir = os.path.join(CHATS_ROOT, target_uid)
+  os.makedirs(user_dir, exist_ok=True)
+  return user_dir
+
+
+def _get_user_uploads_dir(uid=None):
+  target_uid = secure_filename(uid or _get_uid())
+  user_dir = os.path.join(UPLOAD_ROOT, target_uid)
+  os.makedirs(user_dir, exist_ok=True)
+  return user_dir
 
 
 def get_system_persona(coding_mode=False):
@@ -115,12 +131,12 @@ def make_default_title(user_msg, has_image=False):
   return "Yeni Sohbet"
 
 
-def save_chat_record(chat_file, title, messages_list, saved_images):
-  os.makedirs(CHATS_FOLDER, exist_ok=True)
+def save_chat_record(chat_file, title, messages_list, saved_images, uid=None):
+  chats_dir = _get_user_chats_dir(uid)
   safe_name = secure_filename(chat_file) or f"{uuid.uuid4().hex[:8]}.json"
   if not safe_name.endswith(".json"):
     safe_name += ".json"
-  filepath = os.path.join(CHATS_FOLDER, safe_name)
+  filepath = os.path.join(chats_dir, safe_name)
   payload = {
       "title": title or "Yeni Sohbet",
       "updated_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
@@ -132,11 +148,12 @@ def save_chat_record(chat_file, title, messages_list, saved_images):
   return safe_name
 
 
-def load_chat_record(chat_file):
+def load_chat_record(chat_file, uid=None):
+  chats_dir = _get_user_chats_dir(uid)
   safe_name = secure_filename(chat_file or "")
   if not safe_name:
     return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
-  filepath = os.path.join(CHATS_FOLDER, safe_name)
+  filepath = os.path.join(chats_dir, safe_name)
   if not os.path.exists(filepath):
     return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
   try:
@@ -361,7 +378,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         body.coding-mode { background-color: #051108; }
         body.coding-mode #matrixRainCanvas { display: block; }
-        body.coding-mode > *:not(#matrixRainCanvas) { position: relative; z-index: 1; }
+        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#introOverlay):not(#robotModal):not(#miniRobotContainer) { position: relative; z-index: 1; }
         body.coding-mode .header { color: #00ff66; text-shadow: 0 0 10px rgba(0, 255, 102, 0.5); }
         body.coding-mode .tab-btn { border-color: #00ff66; }
         body.coding-mode .tab-btn.active { background: #00ff66; color: #051108; box-shadow: 0 0 12px rgba(0, 255, 102, 0.5); }
@@ -1358,8 +1375,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 @app.before_request
 def ensure_user_session():
-  if "user_id" not in session:
-    session["user_id"] = str(uuid.uuid4())
+  _get_uid()
 
 
 @app.route("/")
@@ -1369,14 +1385,15 @@ def home():
 
 @app.route("/get_chats")
 def get_chats():
-  os.makedirs(CHATS_FOLDER, exist_ok=True)
+  uid = _get_uid()
+  chats_dir = _get_user_chats_dir(uid)
   files = sorted(
-      [f for f in os.listdir(CHATS_FOLDER) if f.endswith(".json")],
+      [f for f in os.listdir(chats_dir) if f.endswith(".json")],
       reverse=True,
   )
   result = []
   for fname in files:
-    rec = load_chat_record(fname)
+    rec = load_chat_record(fname, uid=uid)
     result.append({
         "file": fname,
         "title": rec["title"],
@@ -1387,11 +1404,12 @@ def get_chats():
 
 @app.route("/get_chat/<filename>")
 def get_chat(filename):
+  uid = _get_uid()
+  chats_dir = _get_user_chats_dir(uid)
   safe_name = secure_filename(filename)
-  filepath = os.path.join(CHATS_FOLDER, safe_name)
+  filepath = os.path.join(chats_dir, safe_name)
   if os.path.exists(filepath):
-    rec = load_chat_record(safe_name)
-    uid = _get_uid()
+    rec = load_chat_record(safe_name, uid=uid)
     user_sessions[uid] = list(rec["messages"])
     return jsonify(rec)
   return jsonify({"title": "Yeni Sohbet", "messages": [], "saved_images": []})
@@ -1399,16 +1417,20 @@ def get_chat(filename):
 
 @app.route("/rename_chat", methods=["POST"])
 def rename_chat():
+  uid = _get_uid()
+  chats_dir = _get_user_chats_dir(uid)
   req = request.json or {}
   safe_name = secure_filename(req.get("chat_file", ""))
   new_title = (req.get("title") or "").strip()[:45]
   if not safe_name or not new_title:
     return jsonify({"success": False})
-  filepath = os.path.join(CHATS_FOLDER, safe_name)
+  filepath = os.path.join(chats_dir, safe_name)
   if not os.path.exists(filepath):
     return jsonify({"success": False})
-  rec = load_chat_record(safe_name)
-  save_chat_record(safe_name, new_title, rec["messages"], rec["saved_images"])
+  rec = load_chat_record(safe_name, uid=uid)
+  save_chat_record(
+      safe_name, new_title, rec["messages"], rec["saved_images"], uid=uid
+  )
   return jsonify({"success": True, "title": new_title})
 
 
@@ -1421,8 +1443,9 @@ def new_chat_route():
 
 @app.route("/get_gallery")
 def get_gallery():
-  os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-  files = sorted(os.listdir(UPLOAD_FOLDER), reverse=True)
+  uid = _get_uid()
+  uploads_dir = _get_user_uploads_dir(uid)
+  files = sorted(os.listdir(uploads_dir), reverse=True)
   return jsonify(
       [f for f in files if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
   )
@@ -1430,22 +1453,25 @@ def get_gallery():
 
 @app.route("/uploads/<filename>")
 def send_upload(filename):
-  return send_from_directory(UPLOAD_FOLDER, secure_filename(filename))
+  uid = _get_uid()
+  uploads_dir = _get_user_uploads_dir(uid)
+  return send_from_directory(uploads_dir, secure_filename(filename))
 
 
 @app.route("/upload", methods=["POST"])
 def upload():
+  uid = _get_uid()
+  uploads_dir = _get_user_uploads_dir(uid)
   if "file" not in request.files:
     return jsonify({"success": False})
   file = request.files["file"]
   if file.filename == "":
     return jsonify({"success": False})
 
-  os.makedirs(UPLOAD_FOLDER, exist_ok=True)
   filename = secure_filename(
       f"user_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file.filename}"
   )
-  filepath = os.path.join(UPLOAD_FOLDER, filename)
+  filepath = os.path.join(uploads_dir, filename)
   file.save(filepath)
   return jsonify({
       "success": True,
@@ -1459,6 +1485,7 @@ def chat():
   chat_file = None
   try:
     uid = _get_uid()
+    uploads_dir = _get_user_uploads_dir(uid)
     req_data = request.json or {}
     user_msg = req_data.get("message", "")
     raw_chat_file = req_data.get("chat_file")
@@ -1469,14 +1496,13 @@ def chat():
     saved_img_rel = None
     if image_data and image_data.startswith("data:image"):
       try:
-        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
         header, encoded = image_data.split(",", 1)
         file_ext = "png" if "png" in header else "jpg"
         img_bytes = base64.b64decode(encoded)
         img_name = secure_filename(
             f"chat_img_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.{file_ext}"
         )
-        img_path = os.path.join(UPLOAD_FOLDER, img_name)
+        img_path = os.path.join(uploads_dir, img_name)
         with open(img_path, "wb") as f:
           f.write(img_bytes)
         saved_img_rel = f"/uploads/{img_name}"
@@ -1484,7 +1510,7 @@ def chat():
         print("Görsel Kayıt Hatası:", e_img)
 
     existing_rec = (
-        load_chat_record(raw_chat_file)
+        load_chat_record(raw_chat_file, uid=uid)
         if raw_chat_file
         else {"title": "", "messages": [], "saved_images": []}
     )
@@ -1522,7 +1548,7 @@ def chat():
     })
     user_sessions[uid].append({"sender": "bot", "text": reply})
 
-    save_chat_record(chat_file, title, user_sessions[uid], saved_images)
+    save_chat_record(chat_file, title, user_sessions[uid], saved_images, uid=uid)
 
     return jsonify({
         "response": reply,
