@@ -401,6 +401,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode .header { color: #00ff66; text-shadow: 0 0 10px rgba(0, 255, 102, 0.5); }
         body.coding-mode .tab-btn { border-color: #00ff66; }
         body.coding-mode .tab-btn.active { background: #00ff66; color: #051108; box-shadow: 0 0 12px rgba(0, 255, 102, 0.5); }
+        body.coding-mode .tab-btn.robot-shortcut-btn { border-color: #00ff66; color: #00ff66; }
         body.coding-mode .msg-bot { border-left-color: #00ff66; }
         body.coding-mode pre, body.coding-mode code { background: #0b1910; color: #7dffb3; padding: 6px 8px; border-radius: 10px; display: block; overflow-x: auto; border: 1px solid rgba(0,255,102,0.25); }
 
@@ -412,9 +413,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .status-badge { background: linear-gradient(135deg, #28a745, #1e7e34); color: white; text-align: center; padding: 9px; border-radius: 20px; font-weight: bold; margin-bottom: 10px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: all 0.3s; font-size: 13px; }
         .status-badge.offline { background: linear-gradient(135deg, #6c757d, #495057); }
 
-        .nav-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
-        .tab-btn { flex: 1; padding: 11px; background: #222; color: #ccc; border: 2px solid var(--main-yellow); border-radius: 18px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .nav-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: nowrap; }
+        .tab-btn { flex: 1; padding: 10px 6px; background: #222; color: #ccc; border: 2px solid var(--main-yellow); border-radius: 18px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 12px; white-space: nowrap; }
         .tab-btn.active { background: var(--main-yellow); color: #000; box-shadow: 0 0 12px rgba(255, 204, 0, 0.5); }
+        .tab-btn.robot-shortcut-btn { flex: 0 0 auto; background: #111; color: var(--led-color); border-color: var(--led-color); padding: 10px 10px; }
+        .tab-btn.robot-shortcut-btn.off { color: #aaa; border-color: #666; }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
@@ -535,8 +538,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <div class="nav-tabs">
         <button class="tab-btn active" onclick="openTab('chatTab', this)">Sohbet</button>
-        <button class="tab-btn" onclick="openTab('camTab', this)">Canlı Kamera</button>
+        <button class="tab-btn" onclick="openTab('camTab', this)">Kamera</button>
         <button class="tab-btn" onclick="openTab('galleryTab', this)">Galeri</button>
+        <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()" title="Robotu Çağır / Konuş">🤖 Robot</button>
     </div>
 
     <div id="chatTab" class="tab-content active">
@@ -705,9 +709,46 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         let introAutoTimer = null;
 
         window.addEventListener("DOMContentLoaded", () => {
+            syncRobotShortcutUI();
             loadChatList();
             playIntroSequence();
         });
+
+        function syncRobotShortcutUI() {
+            const shortcutBtn = document.getElementById("tabRobotShortcut");
+            if (!shortcutBtn) return;
+            if (isRobotActive) {
+                shortcutBtn.classList.remove("off");
+                shortcutBtn.innerText = "🤖 Robot";
+            } else {
+                shortcutBtn.classList.add("off");
+                shortcutBtn.innerText = "🤖 Aç";
+            }
+        }
+
+        function summonRobotFromShortcut() {
+            const robot = document.getElementById("miniRobotContainer");
+            const drawerBtn = document.getElementById("robotToggleBtn");
+            if (!isRobotActive) {
+                isRobotActive = true;
+                if (robot) {
+                    robot.style.display = "flex";
+                    robotPosX = Math.max(16, Math.min(robotPosX, window.innerWidth - robot.offsetWidth - 16));
+                    robotPosY = Math.max(80, Math.min(robotPosY, window.innerHeight - robot.offsetHeight - 16));
+                    robot.style.left = robotPosX + "px";
+                    robot.style.top = robotPosY + "px";
+                }
+                if (drawerBtn) drawerBtn.innerText = "🤖 LED Robot Aktif";
+                syncRobotShortcutUI();
+                startRobotRoaming();
+                speakSlowlyAndType("Geldim Reis, emrindeyim!");
+            } else {
+                if (robot && robot.style.display === "none") {
+                    robot.style.display = "flex";
+                }
+                speakSlowlyAndType("Buradayım Reis, konuşmak için üstüme tıkla!");
+            }
+        }
 
         function startMatrixRain() {
             const canvas = document.getElementById("matrixRainCanvas");
@@ -892,6 +933,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             let overlay = document.getElementById("introOverlay");
             if (overlay) overlay.style.display = "none";
             setRobotMood("normal");
+            syncRobotShortcutUI();
             let robotElem = document.getElementById("miniRobotContainer");
             if (robotElem && isRobotActive) {
                 robotElem.style.display = "flex";
@@ -1046,6 +1088,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             isRobotActive = !isRobotActive;
             let robot = document.getElementById("miniRobotContainer");
             let btn = document.getElementById("robotToggleBtn");
+            syncRobotShortcutUI();
             if(isRobotActive) {
                 robot.style.display = "flex";
                 if (btn) btn.innerText = "🤖 LED Robot Aktif";
@@ -1113,7 +1156,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         function openTab(tabId, btn) {
             document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
-            document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+            document.querySelectorAll(".nav-tabs .tab-btn:not(.robot-shortcut-btn)").forEach(b => b.classList.remove("active"));
             document.getElementById(tabId).classList.add("active");
             btn.classList.add("active");
             if(tabId === "galleryTab") loadGallery();
