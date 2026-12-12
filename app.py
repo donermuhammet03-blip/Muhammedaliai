@@ -88,8 +88,10 @@ def get_system_persona(coding_mode=False):
       " cevap ver. KESİNLİKLE sadece Türkçe konuş. Asla İngilizce, asla resmi"
       ' konuşma! Asla "canım", "bebeğim", "tatlım", "sevgilim", "hayatım" gibi'
       ' laflar KULLANMA! Erkekçe, delikanlıca, samimi tam mahalle kankası ağzıyla'
-      " konuş. Sadece kullanıcının söylediğini tekrarlama! Her cümlenin sonunda"
-      " KESİNLİKLE 'Reis' kelimesini kullan."
+      " konuş. Sadece kullanıcının söylediğini tekrarlama! Kullanıcının kısa,"
+      " devrik veya gündelik yazdığı mesajları sohbet geçmişine göre doğru"
+      " anlayıp ne istediğini net kavra ve doğrudan karşılık ver. Her cümlenin"
+      " sonunda KESİNLİKLE 'Reis' kelimesini kullan."
   )
   if coding_mode:
     return (
@@ -110,9 +112,11 @@ def get_system_persona(coding_mode=False):
   return (
       base_rules
       + " Kullanıcı fotoğraf gönderdiyse fotoğrafı çok dikkatli incele ve ne"
-      " olduğunu kanka tarzında anlat. Kod istenirse veya hata düzeltmesi"
-      " sorulursa doğrudan düzeltilmiş tam kodu ```html ... ``` veya ``` dil ..."
-      " ``` bloğunda ver. Cevapların kısa, net ve doğal olsun."
+      " olduğunu kanka tarzında anlat. Kullanıcının ne demek istediğini"
+      " sohbet geçmişindeki son mesajlarla birlikte değerlendirerek tam"
+      " anlayıp cevapla. Kod istenirse veya hata düzeltmesi sorulursa doğrudan"
+      " düzeltilmiş tam kodu ```html ... ``` veya ``` dil ... ``` bloğunda"
+      " ver. Cevapların kısa, net ve doğal olsun."
   )
 
 
@@ -246,12 +250,13 @@ def ask_ai_engine(
         ),
     })
 
-  for h in history_list[-6:]:
+  for h in history_list[-8:]:
     role = "user" if h.get("sender") == "user" else "assistant"
-    clean_text = h.get("text", "").split("<br>")[0]
+    raw_txt = str(h.get("text", ""))
+    clean_text = raw_txt.split("<br>")[0].strip()
     if clean_text and clean_text != "[Görsel Gönderildi]":
-      if len(clean_text) > 650:
-        clean_text = clean_text[:650] + "... [kısaltıldı]"
+      if len(clean_text) > 900:
+        clean_text = clean_text[:900] + "... [kısaltıldı]"
       messages.append({"role": role, "content": clean_text})
 
   url = "https://api.groq.com/openai/v1/chat/completions"
@@ -358,7 +363,7 @@ def ask_ai_engine(
         payload = {
             "model": model_name,
             "messages": messages,
-            "temperature": 0.2 if coding_mode else 0.65,
+            "temperature": 0.2 if coding_mode else 0.55,
             "max_tokens": 4096 if coding_mode else 1500,
         }
         resp = requests.post(url, headers=headers, json=payload, timeout=25)
@@ -759,7 +764,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
             <div id="runnerFixNote"></div>
             <textarea id="runnerCodeEditor" spellcheck="false"></textarea>
-            <iframe id="runnerPreviewFrame" sandbox="allow-scripts"></iframe>
+            <iframe id="runnerPreviewFrame" sandbox="allow-scripts" tabindex="0"></iframe>
             <div id="runnerConsoleOutput"></div>
         </div>
     </div>
@@ -847,11 +852,34 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         let activeRunnerLang = "html";
         let lastRunnerErrorText = "";
         let activeBlobUrl = null;
+        let isCodeRunnerOpen = false;
+
+        function ensureChatInputReady(focusIt = false) {
+            const input = document.getElementById("userInput");
+            if (!input) return null;
+            input.disabled = false;
+            input.readOnly = false;
+            if (focusIt && !isCodeRunnerOpen) {
+                try { input.focus({ preventScroll: true }); } catch (_) { try { input.focus(); } catch (_) {} }
+            }
+            return input;
+        }
 
         function registerCodeSnippet(lang, code) {
             const idx = window.__CODE_SNIPPETS__.length;
             window.__CODE_SNIPPETS__.push({ lang: lang || "html", code: code || "" });
             return idx;
+        }
+
+        function focusRunnerIframe() {
+            const frame = document.getElementById("runnerPreviewFrame");
+            if (!frame || frame.style.display === "none") return;
+            try {
+                frame.focus({ preventScroll: true });
+                if (frame.contentWindow) {
+                    frame.contentWindow.focus();
+                }
+            } catch (_) {}
         }
 
         function openCodeRunner(idx) {
@@ -868,10 +896,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             document.getElementById("runnerCodeEditor").value = item.code;
             const modal = document.getElementById("codeRunnerModal");
             modal.style.display = "flex";
+            isCodeRunnerOpen = true;
             executeRunnerCode();
+            setTimeout(focusRunnerIframe, 80);
         }
 
         function closeCodeRunner() {
+            isCodeRunnerOpen = false;
             const modal = document.getElementById("codeRunnerModal");
             if (modal) modal.style.display = "none";
             const frame = document.getElementById("runnerPreviewFrame");
@@ -883,6 +914,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 try { URL.revokeObjectURL(activeBlobUrl); } catch (_) {}
                 activeBlobUrl = null;
             }
+            ensureChatInputReady(false);
         }
 
         function setRunnerError(errMsg) {
@@ -905,6 +937,25 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             }
         }
 
+        function buildKeyTrapScript() {
+            return `<script>
+                window.addEventListener("keydown", function(ev){
+                    const k = ev.key;
+                    const c = ev.code;
+                    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"," ","w","a","s","d","W","A","S","D","Tab"].includes(k) ||
+                        ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyW","KeyA","KeyS","KeyD","Tab"].includes(c)) {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                    }
+                }, { capture: true });
+                window.addEventListener("load", function(){
+                    try { window.focus(); } catch(_){}
+                    if (document.body && document.body.tabIndex < 0) document.body.tabIndex = 0;
+                    try { document.body && document.body.focus(); } catch(_){}
+                });
+            <\/script>`;
+        }
+
         function executeRunnerCode() {
             const code = document.getElementById("runnerCodeEditor").value || "";
             const frame = document.getElementById("runnerPreviewFrame");
@@ -923,6 +974,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
             const looksLikeHtml = /<!doctype|<html|<body|<canvas|<div|<button|<h[1-6]|<script/i.test(code);
             const isJsMode = (lang === "js" || lang === "javascript" || lang === "node") && !looksLikeHtml;
+            const keyTrap = buildKeyTrapScript();
 
             if (isJsMode) {
                 frame.style.display = "none";
@@ -965,13 +1017,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             } else if (lang === "css") {
                 frame.style.display = "block";
                 consoleBox.style.display = "none";
-                const cssDoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${code}</style></head><body><div class="box" style="padding:20px;font-family:sans-serif;"><h3>CSS Önizleme Reis</h3><p>Stil kuralları bu kutuda oynatılıyor.</p><button>Buton</button></div></body></html>`;
+                const cssDoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${code}</style></head><body><div class="box" style="padding:20px;font-family:sans-serif;"><h3>CSS Önizleme Reis</h3><p>Stil kuralları bu kutuda oynatılıyor.</p><button>Buton</button></div>${keyTrap}</body></html>`;
                 loadIntoFrame(frame, cssDoc);
+                setTimeout(focusRunnerIframe, 80);
             } else {
                 frame.style.display = "block";
                 consoleBox.style.display = "none";
                 let doc = code;
-                const errHook = `<script>
+                const errHook = `${keyTrap}<script>
                     window.onerror = function(msg, src, line){
                         parent.postMessage({ type: 'runner_log', logs: [], error: 'HATA (Satır ' + line + '): ' + msg }, '*');
                     };
@@ -987,8 +1040,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     doc = errHook + doc;
                 }
                 loadIntoFrame(frame, doc);
+                setTimeout(focusRunnerIframe, 80);
             }
         }
+
+        window.addEventListener("keydown", function(ev) {
+            if (!isCodeRunnerOpen) return;
+            const activeTag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
+            if (activeTag === "textarea" || activeTag === "input") return;
+            if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"," ","Tab"].includes(ev.key) ||
+                ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","Tab"].includes(ev.code)) {
+                ev.preventDefault();
+                focusRunnerIframe();
+            }
+        }, { capture: true });
 
         function extractCodeFromReply(replyText) {
             const match = /```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)```/.exec(String(replyText || ""));
@@ -1069,7 +1134,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (!currentCode.trim()) return;
             closeCodeRunner();
             openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
-            document.getElementById("userInput").value = "Bu kodu üstün 3D/grafik, oyuncu hareketi ve kovalamaca/yol mantığıyla geliştir ve düzelt:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
+            const inp = ensureChatInputReady(true);
+            if (inp) inp.value = "Bu kodu üstün 3D/grafik, oyuncu hareketi ve kovalamaca/yol mantığıyla geliştir ve düzelt:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
             sendMsg(false);
         }
 
@@ -1111,6 +1177,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         let introAutoTimer = null;
 
         window.addEventListener("DOMContentLoaded", () => {
+            ensureChatInputReady(false);
             syncRobotShortcutUI();
             loadChatList();
             playIntroSequence();
@@ -1210,6 +1277,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function updateChatHeaderUI() {
             document.getElementById("currentChatTitleLabel").innerText = "Sohbet: " + currentChatTitle;
             document.getElementById("savedImgCountLabel").innerText = "📷 " + savedImages.length + " kayıtlı görsel";
+            ensureChatInputReady(false);
         }
 
         function openChatsDrawer() {
@@ -1220,6 +1288,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         function closeChatsDrawer() {
             document.getElementById("chatsDrawerModal").style.display = "none";
+            ensureChatInputReady(false);
         }
 
         function renderDrawerChats() {
@@ -1334,6 +1403,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (introAutoTimer) clearTimeout(introAutoTimer);
             let overlay = document.getElementById("introOverlay");
             if (overlay) overlay.style.display = "none";
+            ensureChatInputReady(false);
             setRobotMood("normal");
             syncRobotShortcutUI();
             let robotElem = document.getElementById("miniRobotContainer");
@@ -1562,6 +1632,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             document.getElementById(tabId).classList.add("active");
             if (btn) btn.classList.add("active");
             if(tabId === "galleryTab") loadGallery();
+            if(tabId === "chatTab") ensureChatInputReady(false);
         }
 
         function loadChatList() {
@@ -1573,6 +1644,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     let selected = (f.file === currentChatFile) ? "selected" : "";
                     s.innerHTML += `<option value="${f.file}" ${selected}>${f.title}</option>`;
                 });
+                if (!currentChatFile && chatsMeta.length > 0) {
+                    currentChatFile = chatsMeta[0].file;
+                    s.value = currentChatFile;
+                    loadChat(currentChatFile);
+                }
                 if (document.getElementById("chatsDrawerModal").style.display === "flex") {
                     renderDrawerChats();
                 }
@@ -1583,11 +1659,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if(!filename) return;
             currentChatFile = filename;
             apiFetch("/get_chat/" + encodeURIComponent(filename)).then(r=>r.json()).then(data=>{
-                chatHistory = data.messages || [];
-                savedImages = data.saved_images || [];
+                chatHistory = Array.isArray(data.messages) ? data.messages : [];
+                savedImages = Array.isArray(data.saved_images) ? data.saved_images : [];
                 currentChatTitle = data.title || filename;
                 updateChatHeaderUI();
                 renderChat();
+                ensureChatInputReady(false);
                 if(isRobotActive) speakSlowlyAndType("Sohbet yüklendi Reis!");
             });
         }
@@ -1647,6 +1724,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 }
             });
             chat.scrollTop = chat.scrollHeight;
+            ensureChatInputReady(false);
         }
 
         function speakTextById(id) { let elem = document.getElementById(id); if(elem) speakText(elem.innerText); }
@@ -1715,7 +1793,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         function sendMsg(isDirectImage = false) {
-            let input = document.getElementById("userInput");
+            let input = ensureChatInputReady(false);
+            if (!input) return;
             let msg = isDirectImage ? "" : input.value.trim();
             let sentImage = selectedChatBase64Image;
             if (!msg && !sentImage) return;
@@ -1723,7 +1802,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             clearChatImage();
 
             let chat = document.getElementById("chatbox");
-            let userDisplay = msg;
+            let userDisplay = escapeHtml(msg);
             if (sentImage) userDisplay += `<br><img src="${sentImage}" style="max-width:180px; border-radius:10px; margin-top:6px;">`;
             chat.innerHTML += `<div class='msg-user'><b>Sen:</b> ${userDisplay}</div>`;
             let loadingId = "load-" + Date.now();
@@ -1774,6 +1853,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                         <button class="btn-audio" onclick="copyTextById('${replyId}')">📋 Kopyala</button>
                     </div>`;
                 chat.scrollTop = chat.scrollHeight;
+                ensureChatInputReady(false);
                 if(isRobotActive) speakSlowlyAndType(reply);
                 else speakText(reply);
                 loadChatList();
@@ -1781,6 +1861,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             .catch(() => {
                 clearInterval(timerInterval);
                 setRobotThinking(false);
+                ensureChatInputReady(false);
                 document.getElementById(loadingId).innerText = "Buradayım Reis!";
             });
         }
@@ -1834,6 +1915,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             updateChatHeaderUI();
             apiFetch("/new_chat", { method: "POST" }).catch(() => {});
             document.getElementById("chatbox").innerHTML = "<div class='msg-bot'>Yeni sohbet açıldı Reis!</div>";
+            ensureChatInputReady(true);
         }
 
         function startCam() {
@@ -2033,8 +2115,9 @@ def chat():
     if saved_img_rel and saved_img_rel not in saved_images:
       saved_images.append(saved_img_rel)
 
-    if not user_sessions[uid] and existing_rec.get("messages"):
-      user_sessions[uid] = list(existing_rec.get("messages") or [])
+    if existing_rec.get("messages"):
+      if len(existing_rec["messages"]) >= len(user_sessions.get(uid, [])):
+        user_sessions[uid] = list(existing_rec.get("messages") or [])
 
     if not is_online:
       reply = f"Çevrimdışıyız Reis! Mesaj: '{user_msg}'"
