@@ -8,6 +8,7 @@ import uuid
 from flask import (
     Flask,
     jsonify,
+    make_response,
     render_template_string,
     request,
     send_from_directory,
@@ -25,6 +26,7 @@ GROQ_API_KEYS = [
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24).hex()
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 BASE_STORAGE_DIR = os.environ.get("STORAGE_DIR", os.getcwd())
 UPLOAD_ROOT = os.path.join(BASE_STORAGE_DIR, "uploads")
@@ -34,6 +36,8 @@ os.makedirs(CHATS_ROOT, exist_ok=True)
 
 user_sessions = {}
 _model_cache = {"fetched_at": 0, "models": []}
+
+UID_COOKIE_NAME = "ma_ai_uid"
 
 
 def _clean_uid(raw_uid):
@@ -54,10 +58,12 @@ def _get_uid():
       req_uid = None
   if not req_uid:
     req_uid = _clean_uid(request.args.get("client_uid"))
+  if not req_uid:
+    req_uid = _clean_uid(request.cookies.get(UID_COOKIE_NAME))
 
   uid = req_uid or _clean_uid(session.get("user_id"))
   if not uid:
-    uid = str(uuid.uuid4())
+    uid = uuid.uuid4().hex
   session["user_id"] = uid
   if uid not in user_sessions:
     user_sessions[uid] = []
@@ -88,35 +94,38 @@ def get_system_persona(coding_mode=False):
       " cevap ver. KESİNLİKLE sadece Türkçe konuş. Asla İngilizce, asla resmi"
       ' konuşma! Asla "canım", "bebeğim", "tatlım", "sevgilim", "hayatım" gibi'
       ' laflar KULLANMA! Erkekçe, delikanlıca, samimi tam mahalle kankası ağzıyla'
-      " konuş. Sadece kullanıcının söylediğini tekrarlama! Kullanıcının kısa,"
-      " devrik veya gündelik yazdığı mesajları sohbet geçmişine göre doğru"
-      " anlayıp ne istediğini net kavra ve doğrudan karşılık ver. Her cümlenin"
-      " sonunda KESİNLİKLE 'Reis' kelimesini kullan."
+      " konuş. Sadece kullanıcının söylediğini tekrarlama! Kullanıcının mesajını"
+      " önce dikkatle çöz: yazım hatalı, devrik, eksik veya 'şunu yap / onu"
+      " değiştir / düzelt' gibi kısa ifadeler olsa bile sohbet geçmişindeki"
+      " konudan ne istediğini tam anla ve doğrudan amacına uygun yanıt ver."
+      " Anlamadığın yer olursa lafı gevelemeden neyi kastettiğini net"
+      " yakalayıp çözüm sun. Her cümlenin sonunda KESİNLİKLE 'Reis' kelimesini"
+      " kullan."
   )
   if coding_mode:
     return (
         base_rules
-        + " Şu an ÜSTÜN KODLAMA MODUNDASIN: Kullanıcı bir oyun, 3D sahne,"
-        " yol sistemi veya hata düzeltmesi istediğinde asla basit kare kutular,"
-        " düz çizgiler veya sadece şerit kaydıran dandik kod yazma. Tek"
-        " dosyada çalışır, şık grafikli, ışıklı, derinlikli, oyuncu"
-        " kontrollü (WASD / yön tuşları + ekranda dokunmatik kontrol butonları)"
-        " ve kovalamaca/etkileşim mekaniği olan tam kod yaz. Gerekirse"
-        " Three.js (CDN) veya detaylı 3D perspektif/derinlikli sahne kur; yol"
-        " istendiğinde yol zemini, kenarları, çevre ve hareketli karakter/araç"
-        " sistemini eksiksiz kur. Hata düzeltmesi istenirse hatanın sebebini tek"
+        + " Şu an ÜSTÜN KODLAMA MODUNDASIN: Oyuncu kontrollü (WASD / yön"
+        " tuşları + mobil dokunmatik butonlar), kovalamaca/etkileşim"
+        " mekaniği olan, ışık/gölge/derinlik ve 3D sahne (Three.js CDN veya"
+        " detaylı 3D perspektif/derinlikli sahne) barındıran, tam ve"
+        " hatasız çalışan tek dosyalık kodlar üret. Asla sadece iki kare kutu,"
+        " düz çizgi veya sadece şerit kaydıran basit kod yazma. Yol"
+        " istendiğinde yol zemini, kenarlıklar, çevre objeleri, kamera"
+        " takibi ve hareketli karakter/araç/takipçi sistemini birlikte kur."
+        " Hata düzeltmesi veya geliştirme istendiğinde hatanın sebebini tek"
         " cümlede net söyle ve doğrudan hatası giderilmiş, eksiksiz, çalışır"
-        " TAM KODU ```html ... ``` bloğu içinde ver. Kodu yarım bırakma veya"
-        " kesme."
+        " TAM KODU ```html ... ``` bloğu içinde ver. Kodu kesinlikle yarım"
+        " bırakma veya kesme."
     )
   return (
       base_rules
       + " Kullanıcı fotoğraf gönderdiyse fotoğrafı çok dikkatli incele ve ne"
-      " olduğunu kanka tarzında anlat. Kullanıcının ne demek istediğini"
-      " sohbet geçmişindeki son mesajlarla birlikte değerlendirerek tam"
-      " anlayıp cevapla. Kod istenirse veya hata düzeltmesi sorulursa doğrudan"
-      " düzeltilmiş tam kodu ```html ... ``` veya ``` dil ... ``` bloğunda"
-      " ver. Cevapların kısa, net ve doğal olsun."
+      " olduğunu kanka tarzında anlat. Kullanıcının kısa veya bağlama bağlı"
+      " mesajlarını önceki mesajlarla birleştirip tam anlayarak cevapla."
+      " Kod istenirse veya hata düzeltmesi sorulursa doğrudan düzeltilmiş"
+      " tam kodu ```html ... ``` veya ``` dil ... ``` bloğunda ver."
+      " Cevapların kısa, net ve doğal olsun."
   )
 
 
@@ -250,13 +259,14 @@ def ask_ai_engine(
         ),
     })
 
-  for h in history_list[-8:]:
+  for h in history_list[-10:]:
     role = "user" if h.get("sender") == "user" else "assistant"
     raw_txt = str(h.get("text", ""))
     clean_text = raw_txt.split("<br>")[0].strip()
     if clean_text and clean_text != "[Görsel Gönderildi]":
-      if len(clean_text) > 900:
-        clean_text = clean_text[:900] + "... [kısaltıldı]"
+      limit = 1600 if coding_mode else 950
+      if len(clean_text) > limit:
+        clean_text = clean_text[:limit] + "... [kısaltıldı]"
       messages.append({"role": role, "content": clean_text})
 
   url = "https://api.groq.com/openai/v1/chat/completions"
@@ -363,7 +373,7 @@ def ask_ai_engine(
         payload = {
             "model": model_name,
             "messages": messages,
-            "temperature": 0.2 if coding_mode else 0.55,
+            "temperature": 0.15 if coding_mode else 0.45,
             "max_tokens": 4096 if coding_mode else 1500,
         }
         resp = requests.post(url, headers=headers, json=payload, timeout=25)
@@ -389,7 +399,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>🦁 MUHAMMED ALİ AI 🦁 & Galeri & Kamera</title>
     <style>
         :root { 
@@ -402,7 +412,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             --led-speaking: #ffcc00;
         }
         * { box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--main-red); color: white; margin: 0; padding: 12px; position: relative; min-height: 100vh; overflow-x: hidden; touch-action: manipulation; transition: background-color 0.35s ease; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--main-red); color: white; margin: 0; padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); position: relative; min-height: 100dvh; overflow-x: hidden; touch-action: manipulation; transition: background-color 0.35s ease; }
 
         #matrixRainCanvas {
             display: none;
@@ -484,29 +494,29 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             display: none;
             position: fixed;
             top: 0; left: 0;
-            width: 100vw; height: 100vh;
+            width: 100vw; height: 100dvh;
             background: rgba(0, 0, 0, 0.85);
             z-index: 30000;
             justify-content: center;
             align-items: center;
-            padding: 12px;
+            padding: 10px;
         }
         .code-runner-panel {
             width: 100%;
             max-width: 560px;
-            max-height: 90vh;
+            max-height: 92dvh;
             background: #181818;
             border: 2px solid #28a745;
             border-radius: 18px;
-            padding: 14px;
+            padding: 12px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
             overflow-y: auto;
         }
         #runnerCodeEditor {
             width: 100%;
-            min-height: 110px;
+            min-height: 95px;
             background: #0e0e0e;
             color: #00ff88;
             border: 1px solid #444;
@@ -518,7 +528,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         #runnerPreviewFrame {
             width: 100%;
-            height: 250px;
+            height: 240px;
             background: #0b101b;
             border: 1px solid #444;
             border-radius: 12px;
@@ -533,7 +543,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             font-family: Consolas, Monaco, 'Courier New', monospace;
             font-size: 12px;
             white-space: pre-wrap;
-            max-height: 200px;
+            max-height: 180px;
             overflow-y: auto;
         }
         #runnerFixNote {
@@ -547,71 +557,94 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             line-height: 1.4;
         }
 
-        .top-bar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 36px; margin-bottom: 10px; padding-right: 92px; padding-left: 92px; }
-        .header { width: 100%; text-align: center; color: var(--main-yellow); font-weight: 800; font-size: 18px; line-height: 1.25; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); }
-        .btn-corner-chat { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: #181818; color: var(--main-yellow); border: 2px solid var(--main-yellow); padding: 7px 11px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
+        .top-bar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 36px; margin-bottom: 8px; padding-right: 88px; padding-left: 8px; }
+        .header { width: 100%; text-align: left; color: var(--main-yellow); font-weight: 800; font-size: 16px; line-height: 1.25; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); }
+        .btn-corner-chat { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: #181818; color: var(--main-yellow); border: 2px solid var(--main-yellow); padding: 6px 10px; border-radius: 14px; font-weight: bold; cursor: pointer; font-size: 11px; white-space: nowrap; }
         body.coding-mode .btn-corner-chat { color: #00ff66; border-color: #00ff66; }
 
-        .status-badge { background: linear-gradient(135deg, #28a745, #1e7e34); color: white; text-align: center; padding: 9px; border-radius: 20px; font-weight: bold; margin-bottom: 10px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: all 0.3s; font-size: 13px; }
+        .status-badge { background: linear-gradient(135deg, #28a745, #1e7e34); color: white; text-align: center; padding: 8px; border-radius: 18px; font-weight: bold; margin-bottom: 8px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: all 0.3s; font-size: 12px; }
         .status-badge.offline { background: linear-gradient(135deg, #6c757d, #495057); }
 
-        .nav-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: nowrap; }
-        .tab-btn { flex: 1; padding: 10px 6px; background: #222; color: #ccc; border: 2px solid var(--main-yellow); border-radius: 18px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 12px; white-space: nowrap; }
+        .nav-tabs { display: flex; gap: 5px; margin-bottom: 8px; flex-wrap: nowrap; width: 100%; }
+        .tab-btn { flex: 1; padding: 9px 4px; background: #222; color: #ccc; border: 2px solid var(--main-yellow); border-radius: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 11px; white-space: nowrap; min-width: 0; }
         .tab-btn.active { background: var(--main-yellow); color: #000; box-shadow: 0 0 12px rgba(255, 204, 0, 0.5); }
-        .tab-btn.robot-shortcut-btn { flex: 0 0 auto; background: #111; color: var(--led-color); border-color: var(--led-color); padding: 10px 10px; }
+        .tab-btn.robot-shortcut-btn { flex: 0 0 auto; background: #111; color: var(--led-color); border-color: var(--led-color); padding: 9px 8px; }
         .tab-btn.robot-shortcut-btn.off { color: #aaa; border-color: #666; }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
-        .controls { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
-        select { background: var(--card-bg); color: white; border: 1.5px solid var(--main-yellow); padding: 9px; border-radius: 15px; flex: 1; font-size: 13px; outline: none; }
-        .btn-yellow { background: var(--main-yellow); color: black; border: none; padding: 9px 13px; border-radius: 15px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.2); font-size: 13px; }
-        .btn-red { background: #d9534f; color: white; border: none; padding: 9px 13px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 13px; }
+        .controls { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+        select { background: var(--card-bg); color: white; border: 1.5px solid var(--main-yellow); padding: 8px; border-radius: 14px; flex: 1; font-size: 12px; outline: none; min-width: 140px; }
+        .btn-yellow { background: var(--main-yellow); color: black; border: none; padding: 8px 11px; border-radius: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.2); font-size: 12px; white-space: nowrap; }
+        .btn-red { background: #d9534f; color: white; border: none; padding: 8px 11px; border-radius: 14px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
 
-        .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 15px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; }
-        .btn-rename { background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow); border-radius: 10px; padding: 4px 9px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 14px; padding: 7px 10px; margin-bottom: 8px; font-size: 12px; }
+        .btn-rename { background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow); border-radius: 10px; padding: 4px 8px; cursor: pointer; font-size: 11px; font-weight: bold; white-space: nowrap; }
 
-        #chatbox { padding: 14px; background: rgba(30, 30, 30, 0.94); border-radius: 22px; height: 42vh; overflow-y: auto; margin-bottom: 10px; border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); }
-        .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 12px; white-space: normal; word-break: break-word; line-height: 1.45; }
-        .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 12px; background: #2a2a2a; padding: 12px; border-radius: 18px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.45; }
+        #chatbox { padding: 12px; background: rgba(30, 30, 30, 0.94); border-radius: 20px; height: 42dvh; min-height: 170px; overflow-y: auto; margin-bottom: 8px; border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); }
+        .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 10px; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 13px; }
+        .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 10px; background: #2a2a2a; padding: 11px; border-radius: 16px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 13px; }
         .audio-controls { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
-        .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 4px 10px; border-radius: 10px; font-size: 11px; cursor: pointer; }
+        .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 4px 9px; border-radius: 10px; font-size: 11px; cursor: pointer; }
         .timer-badge { font-size: 11px; color: var(--main-yellow); margin-top: 6px; display: block; opacity: 0.9; }
 
-        .input-area { display: flex; gap: 6px; background: rgba(30, 30, 30, 0.95); padding: 8px; border-radius: 20px; border: 1px solid #333; align-items: center; }
-        input[type="text"] { flex: 1; padding: 11px; border-radius: 15px; border: none; background: #2a2a2a; color: white; outline: none; font-size: 14px; min-width: 0; }
-        video, canvas { width: 100%; border-radius: 20px; background: #000; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
-        .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-        .gallery-card { background: var(--card-bg); padding: 10px; border-radius: 18px; text-align: center; border: 1px solid #333; }
-        .gallery-card img { width: 100%; height: 130px; object-fit: cover; border-radius: 12px; }
-        .btn-dl { background: #28a745; color: white; text-decoration: none; display: inline-block; padding: 6px 12px; margin-top: 8px; border-radius: 10px; font-size: 12px; font-weight: bold; }
-        .upload-box { background: var(--card-bg); padding: 15px; border-radius: 18px; text-align: center; margin-bottom: 12px; border: 1px dashed var(--main-yellow); }
-        .cam-prompt-label { text-align: center; font-weight: bold; color: var(--main-yellow); margin-top: 10px; margin-bottom: 6px; font-size: 14px; }
-        #chatImagePreviewArea { display: none; background: #2a2a2a; border: 1.5px dashed var(--main-yellow); border-radius: 15px; padding: 10px; margin-bottom: 8px; text-align: center; }
-        #chatImgPreview { max-height: 120px; max-width: 90%; border-radius: 10px; margin-top: 6px; border: 1px solid var(--main-yellow); object-fit: contain; display: block; margin-left: auto; margin-right: auto; }
+        .input-area { display: flex; gap: 5px; background: rgba(30, 30, 30, 0.95); padding: 7px; border-radius: 18px; border: 1px solid #333; align-items: center; width: 100%; }
+        input[type="text"] { flex: 1; padding: 10px; border-radius: 14px; border: none; background: #2a2a2a; color: white; outline: none; font-size: 14px; min-width: 0; }
+        video, canvas { width: 100%; max-height: 45dvh; object-fit: cover; border-radius: 18px; background: #000; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+        .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .gallery-card { background: var(--card-bg); padding: 9px; border-radius: 16px; text-align: center; border: 1px solid #333; }
+        .gallery-card img { width: 100%; height: 120px; object-fit: cover; border-radius: 12px; }
+        .btn-dl { background: #28a745; color: white; text-decoration: none; display: inline-block; padding: 6px 10px; margin-top: 7px; border-radius: 10px; font-size: 11px; font-weight: bold; }
+        .upload-box { background: var(--card-bg); padding: 12px; border-radius: 16px; text-align: center; margin-bottom: 10px; border: 1px dashed var(--main-yellow); }
+        .cam-prompt-label { text-align: center; font-weight: bold; color: var(--main-yellow); margin-top: 8px; margin-bottom: 6px; font-size: 13px; }
+        #chatImagePreviewArea { display: none; background: #2a2a2a; border: 1.5px dashed var(--main-yellow); border-radius: 14px; padding: 9px; margin-bottom: 8px; text-align: center; }
+        #chatImgPreview { max-height: 110px; max-width: 90%; border-radius: 10px; margin-top: 6px; border: 1px solid var(--main-yellow); object-fit: contain; display: block; margin-left: auto; margin-right: auto; }
 
-        #chatsDrawerModal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.78); z-index: 20000; justify-content: flex-end; }
-        .chats-drawer-panel { width: 82%; max-width: 360px; height: 100%; background: #181818; border-left: 2px solid var(--main-yellow); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        @media (orientation: landscape) and (max-height: 540px) {
+            body { padding: 6px 10px; }
+            .top-bar { margin-bottom: 4px; min-height: 28px; }
+            .header { font-size: 14px; }
+            .status-badge { padding: 5px; margin-bottom: 5px; font-size: 11px; }
+            .nav-tabs { margin-bottom: 5px; gap: 4px; }
+            .tab-btn { padding: 6px 4px; font-size: 11px; }
+            .controls, .chat-title-bar { margin-bottom: 5px; padding: 5px 8px; }
+            #chatbox { height: 34dvh; min-height: 105px; padding: 8px 10px; margin-bottom: 5px; }
+            .input-area { padding: 5px; gap: 4px; }
+            input[type="text"] { padding: 7px 9px; font-size: 13px; }
+            .btn-yellow, .btn-red { padding: 6px 9px; font-size: 11px; }
+            #miniRobotContainer { transform: scale(0.76); transform-origin: bottom left; }
+            #runnerPreviewFrame { height: 170px; }
+        }
+
+        @media (min-width: 640px) {
+            body { max-width: 780px; margin: 0 auto; padding: 14px; }
+            .header { text-align: center; font-size: 19px; }
+            .top-bar { padding-left: 92px; padding-right: 92px; }
+            .gallery-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+
+        #chatsDrawerModal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: rgba(0,0,0,0.78); z-index: 20000; justify-content: flex-end; }
+        .chats-drawer-panel { width: 84%; max-width: 360px; height: 100%; background: #181818; border-left: 2px solid var(--main-yellow); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
         body.coding-mode .chats-drawer-panel { border-left-color: #00ff66; background: #07140b; }
         .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
 
-        #introOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000000; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 15px; overflow: hidden; }
+        #introOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: #000000; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 15px; overflow: hidden; }
         #introRobotWrapper { position: relative; transform: translateY(-130px); transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); }
 
-        #miniRobotContainer { position: fixed; bottom: 20px; left: 16px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 190px; cursor: grab; user-select: none; touch-action: none; transition: left 0.1s linear, top 0.1s linear; }
+        #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 175px; cursor: grab; user-select: none; touch-action: none; transition: left 0.1s linear, top 0.1s linear; }
         .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 5px; }
-        .led-robot-head { width: 54px; height: 44px; background: #111; border: 2.5px solid var(--current-led, var(--led-color)); border-radius: 12px; box-shadow: 0 0 15px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; transition: all 0.4s ease; }
-        .led-eyes { display: flex; gap: 11px; margin-bottom: 4px; }
+        .led-robot-head { width: 52px; height: 42px; background: #111; border: 2.5px solid var(--current-led, var(--led-color)); border-radius: 12px; box-shadow: 0 0 15px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; transition: all 0.4s ease; }
+        .led-eyes { display: flex; gap: 10px; margin-bottom: 4px; }
         .led-eye { width: 8px; height: 8px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); }
         .led-mouth { width: 18px; height: 3px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); }
-        .robot-torso { width: 40px; height: 34px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 8px; margin-top: 2px; position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .robot-torso { width: 38px; height: 32px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 8px; margin-top: 2px; position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
         #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-index: 5; }
         #robotHeldPhoto img { width: 100%; height: 100%; object-fit: cover; }
         .robot-heart { width: 9px; height: 9px; background: var(--current-led, var(--led-color)); border-radius: 50%; box-shadow: 0 0 8px var(--current-led, var(--led-color)); z-index: 6; }
-        .robot-arm { width: 7px; height: 24px; background: var(--current-led, var(--led-color)); border-radius: 4px; position: absolute; top: 48px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); transform-origin: top center; }
+        .robot-arm { width: 7px; height: 22px; background: var(--current-led, var(--led-color)); border-radius: 4px; position: absolute; top: 46px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); transform-origin: top center; }
         .robot-arm.left { left: -9px; transform: rotate(15deg); }
         .robot-arm.right { right: -9px; transform: rotate(-15deg); }
         .idle-anim .robot-arm.left { animation: idleArmLeft 1.2s infinite alternate ease-in-out; }
@@ -637,16 +670,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .thinking .led-robot-head { transform: translateY(3px) rotate(8deg); }
         .pressing .robot-arm.right { transform: rotate(-115deg) scaleY(1.3) !important; animation: none !important; }
         .robot-legs { display: flex; gap: 10px; margin-top: 1px; }
-        .robot-leg { width: 7px; height: 22px; background: var(--current-led, var(--led-color)); border-radius: 4px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); transform-origin: top center; }
-        .robot-speech-bubble { background: rgba(18, 18, 18, 0.96); color: var(--current-led, var(--led-color)); border: 1.5px solid var(--current-led, var(--led-color)); padding: 8px 12px; border-radius: 14px; font-size: 12px; margin-bottom: 8px; width: 100%; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.8); font-weight: 700; white-space: normal; word-wrap: break-word; line-height: 1.35; }
-        .robot-actions { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; justify-content: center; width: 100%; }
-        .btn-robot-action { background: var(--led-color); color: #000; border: none; padding: 5px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; cursor: pointer; }
-        .btn-robot-close { background: #d9534f; color: #fff; border: none; padding: 5px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; cursor: pointer; }
+        .robot-leg { width: 7px; height: 20px; background: var(--current-led, var(--led-color)); border-radius: 4px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); transform-origin: top center; }
+        .robot-speech-bubble { background: rgba(18, 18, 18, 0.96); color: var(--current-led, var(--led-color)); border: 1.5px solid var(--current-led, var(--led-color)); padding: 7px 10px; border-radius: 14px; font-size: 11px; margin-bottom: 6px; width: 100%; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.8); font-weight: 700; white-space: normal; word-wrap: break-word; line-height: 1.3; }
+        .robot-actions { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; justify-content: center; width: 100%; }
+        .btn-robot-action { background: var(--led-color); color: #000; border: none; padding: 5px 7px; border-radius: 10px; font-size: 10px; font-weight: bold; cursor: pointer; }
+        .btn-robot-close { background: #d9534f; color: #fff; border: none; padding: 5px 7px; border-radius: 10px; font-size: 10px; font-weight: bold; cursor: pointer; }
         .intro-row { display: flex; align-items: center; gap: 15px; margin-top: 15px; flex-wrap: wrap; justify-content: center; }
         #introStartBtn { opacity: 1; transform: scale(1); transition: all 0.3s ease; background: var(--main-yellow); color: black; border: none; padding: 12px 22px; border-radius: 20px; font-weight: 900; font-size: 14px; box-shadow: 0 0 20px var(--main-yellow); cursor: pointer; }
         #introStartBtn.pressed { transform: scale(0.92); background: #28a745; box-shadow: 0 0 30px #28a745; color: white; }
-        #robotModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 10000; justify-content: center; align-items: center; }
-        .robot-modal-content { background: #1e1e1e; border: 2px solid var(--current-led, var(--led-color)); border-radius: 20px; padding: 16px; width: 85%; max-width: 320px; text-align: center; box-shadow: 0 0 20px rgba(0,255,204,0.4); }
+        #robotModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100dvh; background: rgba(0,0,0,0.8); z-index: 10000; justify-content: center; align-items: center; padding: 12px; }
+        .robot-modal-content { background: #1e1e1e; border: 2px solid var(--current-led, var(--led-color)); border-radius: 20px; padding: 16px; width: 90%; max-width: 340px; text-align: center; box-shadow: 0 0 20px rgba(0,255,204,0.4); }
     </style>
 </head>
 <body>
@@ -824,28 +857,43 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <script>
         const CLIENT_STORAGE_KEY = "muhammed_ali_ai_client_uid_v1";
-        function getOrCreateClientUid() {
+        function getCookieUid() {
             try {
-                let saved = localStorage.getItem(CLIENT_STORAGE_KEY);
-                if (saved && /^[a-zA-Z0-9_-]{8,64}$/.test(saved)) {
-                    return saved;
+                const match = document.cookie.match(/(?:^|;\s*)ma_ai_uid=([^;]+)/);
+                if (match && /^[a-zA-Z0-9_-]{8,64}$/.test(match[1])) {
+                    return match[1];
                 }
-                let generated = (window.crypto && crypto.randomUUID)
+            } catch (_) {}
+            return null;
+        }
+        function persistClientUid(uid) {
+            try { localStorage.setItem(CLIENT_STORAGE_KEY, uid); } catch (_) {}
+            try { document.cookie = "ma_ai_uid=" + encodeURIComponent(uid) + "; path=/; max-age=31536000; SameSite=Lax"; } catch (_) {}
+        }
+        function getOrCreateClientUid() {
+            let saved = null;
+            try {
+                const ls = localStorage.getItem(CLIENT_STORAGE_KEY);
+                if (ls && /^[a-zA-Z0-9_-]{8,64}$/.test(ls)) saved = ls;
+            } catch (_) {}
+            if (!saved) saved = getCookieUid();
+            if (!saved) {
+                saved = (window.crypto && crypto.randomUUID)
                     ? crypto.randomUUID().replace(/-/g, "")
                     : ("uid_" + Date.now() + "_" + Math.random().toString(36).slice(2, 12));
-                localStorage.setItem(CLIENT_STORAGE_KEY, generated);
-                return generated;
-            } catch (_) {
-                return "uid_fallback_session";
             }
+            persistClientUid(saved);
+            return saved;
         }
         const CLIENT_UID = getOrCreateClientUid();
 
         function apiFetch(url, options = {}) {
+            const sep = url.includes("?") ? "&" : "?";
+            const finalUrl = url + sep + "client_uid=" + encodeURIComponent(CLIENT_UID);
             const headers = Object.assign({}, options.headers || {}, {
                 "X-Client-Id": CLIENT_UID
             });
-            return fetch(url, Object.assign({}, options, { headers }));
+            return fetch(finalUrl, Object.assign({}, options, { headers, credentials: "same-origin" }));
         }
 
         window.__CODE_SNIPPETS__ = [];
@@ -1169,17 +1217,33 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         let typingInterval = null;
         let selectedChatBase64Image = null;
         let selectedRobotBase64Image = null;
-        let robotPosX = 16;
-        let robotPosY = window.innerHeight - 210;
+        let robotPosX = 12;
+        let robotPosY = Math.max(80, window.innerHeight - 200);
         let walkDirection = 1;
         let walkTimer = null;
         let matrixInterval = null;
         let introAutoTimer = null;
 
+        function clampRobotToViewport() {
+            const robotElem = document.getElementById("miniRobotContainer");
+            if (!robotElem || robotElem.style.display === "none") return;
+            const rw = robotElem.offsetWidth || 175;
+            const rh = robotElem.offsetHeight || 165;
+            const maxX = Math.max(8, window.innerWidth - rw - 8);
+            const maxY = Math.max(60, window.innerHeight - rh - 8);
+            robotPosX = Math.max(8, Math.min(robotPosX, maxX));
+            robotPosY = Math.max(60, Math.min(robotPosY, maxY));
+            robotElem.style.left = robotPosX + "px";
+            robotElem.style.top = robotPosY + "px";
+            robotElem.style.bottom = "auto";
+            robotElem.style.right = "auto";
+        }
+
         window.addEventListener("DOMContentLoaded", () => {
+            persistClientUid(CLIENT_UID);
             ensureChatInputReady(false);
             syncRobotShortcutUI();
-            loadChatList();
+            loadChatList(true);
             playIntroSequence();
         });
 
@@ -1202,10 +1266,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 isRobotActive = true;
                 if (robot) {
                     robot.style.display = "flex";
-                    robotPosX = Math.max(16, Math.min(robotPosX, window.innerWidth - robot.offsetWidth - 16));
-                    robotPosY = Math.max(80, Math.min(robotPosY, window.innerHeight - robot.offsetHeight - 16));
-                    robot.style.left = robotPosX + "px";
-                    robot.style.top = robotPosY + "px";
+                    clampRobotToViewport();
                 }
                 if (drawerBtn) drawerBtn.innerText = "🤖 LED Robot Aktif";
                 syncRobotShortcutUI();
@@ -1214,6 +1275,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             } else {
                 if (robot && robot.style.display === "none") {
                     robot.style.display = "flex";
+                    clampRobotToViewport();
                 }
                 speakSlowlyAndType("Buradayım Reis, konuşmak için üstüme tıkla!");
             }
@@ -1266,12 +1328,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             }
         }
 
-        window.addEventListener("resize", () => {
+        function handleOrientationOrResize() {
             if (isCodingMode) {
                 const canvas = document.getElementById("matrixRainCanvas");
-                canvas.width = window.innerWidth;
-                canvas.height = window.innerHeight;
+                if (canvas) {
+                    canvas.width = window.innerWidth;
+                    canvas.height = window.innerHeight;
+                }
             }
+            clampRobotToViewport();
+        }
+
+        window.addEventListener("resize", handleOrientationOrResize);
+        window.addEventListener("orientationchange", () => {
+            setTimeout(handleOrientationOrResize, 120);
         });
 
         function updateChatHeaderUI() {
@@ -1281,7 +1351,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         function openChatsDrawer() {
-            loadChatList();
+            loadChatList(false);
             renderDrawerChats();
             document.getElementById("chatsDrawerModal").style.display = "flex";
         }
@@ -1304,7 +1374,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 div.className = "chat-list-item " + activeCls;
                 div.innerHTML = `
                     <div class="chat-list-title" onclick="loadChat('${item.file}'); closeChatsDrawer();">
-                        ${item.title}
+                        ${escapeHtml(item.title)}
                         <div style="font-size:10px; color:#999;">📷 ${item.image_count || 0} görsel</div>
                     </div>
                     <button class="btn-rename" onclick="renameChatByFile('${item.file}', '${item.title.replace(/'/g, "\\'")}')">✏️</button>
@@ -1338,7 +1408,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                         currentChatTitle = data.title;
                         updateChatHeaderUI();
                     }
-                    loadChatList();
+                    loadChatList(false);
                     renderDrawerChats();
                 }
             });
@@ -1409,10 +1479,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             let robotElem = document.getElementById("miniRobotContainer");
             if (robotElem && isRobotActive) {
                 robotElem.style.display = "flex";
-                robotPosY = Math.max(80, window.innerHeight - 210);
-                robotPosX = 16;
-                robotElem.style.left = robotPosX + "px";
-                robotElem.style.top = robotPosY + "px";
+                robotPosY = Math.max(80, window.innerHeight - 200);
+                robotPosX = 12;
+                clampRobotToViewport();
                 startRobotRoaming();
             }
             speakSlowlyAndType("Yapay zeka aktif Reis, ne yapıyoruz?");
@@ -1424,15 +1493,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             walkTimer = setInterval(() => {
                 if (isDragging || !isRobotActive || !robotElem) return;
                 if (Math.random() < 0.05) walkDirection *= -1;
-                let maxX = Math.max(16, window.innerWidth - robotElem.offsetWidth - 16);
-                let minX = 16;
+                let maxX = Math.max(8, window.innerWidth - robotElem.offsetWidth - 8);
+                let minX = 8;
                 robotPosX += walkDirection * 2;
                 if (robotPosX >= maxX) { robotPosX = maxX; walkDirection = -1; }
                 else if (robotPosX <= minX) { robotPosX = minX; walkDirection = 1; }
-                robotElem.style.left = robotPosX + "px";
-                robotElem.style.top = robotPosY + "px";
-                robotElem.style.bottom = "auto";
-                robotElem.style.right = "auto";
+                clampRobotToViewport();
                 robotElem.classList.remove("idle-anim");
                 robotElem.classList.add("walking");
             }, 110);
@@ -1484,14 +1550,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if(e.cancelable) e.preventDefault();
             let clientX = e.type === "touchmove" ? e.touches[0].clientX : e.clientX;
             let clientY = e.type === "touchmove" ? e.touches[0].clientY : e.clientY;
-            let currentX = Math.max(0, Math.min(clientX - initialX, window.innerWidth - robotElem.offsetWidth));
-            let currentY = Math.max(0, Math.min(clientY - initialY, window.innerHeight - robotElem.offsetHeight));
+            let currentX = Math.max(8, Math.min(clientX - initialX, window.innerWidth - robotElem.offsetWidth - 8));
+            let currentY = Math.max(60, Math.min(clientY - initialY, window.innerHeight - robotElem.offsetHeight - 8));
             robotPosX = currentX;
             robotPosY = currentY;
-            robotElem.style.left = currentX + "px";
-            robotElem.style.top = currentY + "px";
-            robotElem.style.bottom = "auto";
-            robotElem.style.right = "auto";
+            clampRobotToViewport();
         }
 
         function dragEnd() {
@@ -1563,6 +1626,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             syncRobotShortcutUI();
             if(isRobotActive) {
                 robot.style.display = "flex";
+                clampRobotToViewport();
                 if (btn) btn.innerText = "🤖 LED Robot Aktif";
                 speakSlowlyAndType("Selam Reis! Buradayım, ne yapıyoruz?");
                 startRobotRoaming();
@@ -1621,7 +1685,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 chatHistory.push({sender: "bot", text: reply});
                 renderChat();
                 speakSlowlyAndType(reply);
-                loadChatList();
+                loadChatList(false);
             })
             .catch(() => { setRobotThinking(false); speakSlowlyAndType("Buradayım Reis!"); });
         }
@@ -1635,19 +1699,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if(tabId === "chatTab") ensureChatInputReady(false);
         }
 
-        function loadChatList() {
+        function loadChatList(autoOpenLatest = false) {
             apiFetch("/get_chats").then(r=>r.json()).then(items=>{
                 chatsMeta = Array.isArray(items) ? items : [];
                 let s = document.getElementById("chatSelect");
                 s.innerHTML = '<option value="">Sohbet Seç...</option>';
                 chatsMeta.forEach(f=>{
                     let selected = (f.file === currentChatFile) ? "selected" : "";
-                    s.innerHTML += `<option value="${f.file}" ${selected}>${f.title}</option>`;
+                    s.innerHTML += `<option value="${escapeHtml(f.file)}" ${selected}>${escapeHtml(f.title)}</option>`;
                 });
-                if (!currentChatFile && chatsMeta.length > 0) {
-                    currentChatFile = chatsMeta[0].file;
-                    s.value = currentChatFile;
-                    loadChat(currentChatFile);
+                if (autoOpenLatest && chatsMeta.length > 0) {
+                    const targetFile = currentChatFile || chatsMeta[0].file;
+                    currentChatFile = targetFile;
+                    s.value = targetFile;
+                    loadChat(targetFile, true);
                 }
                 if (document.getElementById("chatsDrawerModal").style.display === "flex") {
                     renderDrawerChats();
@@ -1655,17 +1720,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             }).catch(()=>{});
         }
 
-        function loadChat(filename) {
+        function loadChat(filename, silent = false) {
             if(!filename) return;
             currentChatFile = filename;
             apiFetch("/get_chat/" + encodeURIComponent(filename)).then(r=>r.json()).then(data=>{
                 chatHistory = Array.isArray(data.messages) ? data.messages : [];
                 savedImages = Array.isArray(data.saved_images) ? data.saved_images : [];
                 currentChatTitle = data.title || filename;
+                let s = document.getElementById("chatSelect");
+                if (s) s.value = currentChatFile;
                 updateChatHeaderUI();
                 renderChat();
                 ensureChatInputReady(false);
-                if(isRobotActive) speakSlowlyAndType("Sohbet yüklendi Reis!");
+                if(!silent && isRobotActive) speakSlowlyAndType("Sohbet yüklendi Reis!");
             });
         }
 
@@ -1704,23 +1771,65 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             return result;
         }
 
+        function appendUserBubble(container, textVal, imgUrl = null) {
+            const div = document.createElement("div");
+            div.className = "msg-user";
+            const b = document.createElement("b");
+            b.innerText = "Sen: ";
+            div.appendChild(b);
+            const txtSpan = document.createElement("span");
+            txtSpan.innerText = textVal || "";
+            div.appendChild(txtSpan);
+            if (imgUrl) {
+                const br = document.createElement("br");
+                const img = document.createElement("img");
+                img.src = imgUrl;
+                img.style.maxWidth = "180px";
+                img.style.borderRadius = "10px";
+                img.style.marginTop = "6px";
+                div.appendChild(br);
+                div.appendChild(img);
+            }
+            container.appendChild(div);
+        }
+
+        function appendBotBubble(container, textVal, replyId = null, durationText = null) {
+            const div = document.createElement("div");
+            div.className = "msg-bot";
+            const id = replyId || ("msg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6));
+            const b = document.createElement("b");
+            b.innerText = "MUHAMMED ALİ AI: ";
+            const bodySpan = document.createElement("span");
+            bodySpan.id = id;
+            bodySpan.innerHTML = formatBotText(textVal);
+            div.appendChild(b);
+            div.appendChild(bodySpan);
+
+            if (durationText) {
+                const badge = document.createElement("span");
+                badge.className = "timer-badge";
+                badge.innerText = durationText;
+                div.appendChild(badge);
+            }
+
+            const ctrls = document.createElement("div");
+            ctrls.className = "audio-controls";
+            ctrls.innerHTML = `
+                <button class="btn-audio" onclick="speakTextById('${id}')">🔊 Sesli Oku</button>
+                <button class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button>
+                <button class="btn-audio" onclick="copyTextById('${id}')">📋 Kopyala</button>`;
+            div.appendChild(ctrls);
+            container.appendChild(div);
+        }
+
         function renderChat() {
             let chat = document.getElementById("chatbox");
             chat.innerHTML = "";
-            chatHistory.forEach((h, idx)=>{
+            chatHistory.forEach((h)=>{
                 if(h.sender === "user") {
-                    chat.innerHTML += `<div class="msg-user"><b>Sen:</b> ${h.text}</div>`;
+                    appendUserBubble(chat, h.text, h.image_url || null);
                 } else {
-                    let msgId = "msg-" + idx;
-                    chat.innerHTML += `
-                        <div class="msg-bot">
-                            <b>MUHAMMED ALİ AI:</b> <span id="${msgId}">${formatBotText(h.text)}</span>
-                            <div class="audio-controls">
-                                <button class="btn-audio" onclick="speakTextById('${msgId}')">🔊 Sesli Oku</button>
-                                <button class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button>
-                                <button class="btn-audio" onclick="copyTextById('${msgId}')">📋 Kopyala</button>
-                            </div>
-                        </div>`;
+                    appendBotBubble(chat, h.text);
                 }
             });
             chat.scrollTop = chat.scrollHeight;
@@ -1802,11 +1911,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             clearChatImage();
 
             let chat = document.getElementById("chatbox");
-            let userDisplay = escapeHtml(msg);
-            if (sentImage) userDisplay += `<br><img src="${sentImage}" style="max-width:180px; border-radius:10px; margin-top:6px;">`;
-            chat.innerHTML += `<div class='msg-user'><b>Sen:</b> ${userDisplay}</div>`;
+            appendUserBubble(chat, msg || "[Görsel Gönderildi]", sentImage || null);
+
             let loadingId = "load-" + Date.now();
-            chat.innerHTML += `<div class='msg-bot' id='${loadingId}'>Yazıyor... <span id="timer-${loadingId}">0.0s</span> ⏳</div>`;
+            const loadDiv = document.createElement("div");
+            loadDiv.className = "msg-bot";
+            loadDiv.id = loadingId;
+            loadDiv.innerHTML = `Yazıyor... <span id="timer-${loadingId}">0.0s</span> ⏳`;
+            chat.appendChild(loadDiv);
             chat.scrollTop = chat.scrollHeight;
             setRobotThinking(true, sentImage);
 
@@ -1840,29 +1952,27 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 if(Array.isArray(data.saved_images)) savedImages = data.saved_images;
                 updateChatHeaderUI();
 
-                chatHistory.push({sender: "user", text: userDisplay});
+                chatHistory.push({sender: "user", text: msg || "[Görsel Gönderildi]", image_url: data.saved_image_url || null});
                 chatHistory.push({sender: "bot", text: reply});
+
                 let loadingElem = document.getElementById(loadingId);
-                let replyId = "reply-" + Date.now();
-                loadingElem.innerHTML = `
-                    <b>MUHAMMED ALİ AI:</b> <span id="${replyId}">${formatBotText(reply)}</span>
-                    <span class="timer-badge">⏱️ ${duration} saniyede yanıtlandı</span>
-                    <div class="audio-controls">
-                        <button class="btn-audio" onclick="speakTextById('${replyId}')">🔊 Sesli Oku</button>
-                        <button class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button>
-                        <button class="btn-audio" onclick="copyTextById('${replyId}')">📋 Kopyala</button>
-                    </div>`;
+                const tempHolder = document.createElement("div");
+                appendBotBubble(tempHolder, reply, "reply-" + Date.now(), `⏱️ ${duration} saniyede yanıtlandı`);
+                if (loadingElem && tempHolder.firstChild) {
+                    loadingElem.replaceWith(tempHolder.firstChild);
+                }
                 chat.scrollTop = chat.scrollHeight;
                 ensureChatInputReady(false);
                 if(isRobotActive) speakSlowlyAndType(reply);
                 else speakText(reply);
-                loadChatList();
+                loadChatList(false);
             })
             .catch(() => {
                 clearInterval(timerInterval);
                 setRobotThinking(false);
                 ensureChatInputReady(false);
-                document.getElementById(loadingId).innerText = "Buradayım Reis!";
+                const le = document.getElementById(loadingId);
+                if (le) le.innerText = "Buradayım Reis!";
             });
         }
 
@@ -1913,7 +2023,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             currentChatTitle = "Yeni Sohbet";
             clearChatImage();
             updateChatHeaderUI();
-            apiFetch("/new_chat", { method: "POST" }).catch(() => {});
+            apiFetch("/new_chat", { method: "POST" })
+                .then(r => r.json())
+                .then(data => {
+                    if (data && data.chat_file) {
+                        currentChatFile = data.chat_file;
+                        currentChatTitle = data.title || "Yeni Sohbet";
+                        updateChatHeaderUI();
+                        loadChatList(false);
+                    }
+                })
+                .catch(() => {});
             document.getElementById("chatbox").innerHTML = "<div class='msg-bot'>Yeni sohbet açıldı Reis!</div>";
             ensureChatInputReady(true);
         }
@@ -1977,7 +2097,12 @@ def ensure_user_session():
 
 @app.route("/")
 def home():
-  return render_template_string(HTML_TEMPLATE)
+  uid = _get_uid()
+  resp = make_response(render_template_string(HTML_TEMPLATE))
+  resp.set_cookie(
+      UID_COOKIE_NAME, uid, max_age=31536000, path="/", samesite="Lax"
+  )
+  return resp
 
 
 @app.route("/get_chats")
@@ -2035,7 +2160,11 @@ def rename_chat():
 def new_chat_route():
   uid = _get_uid()
   user_sessions[uid] = []
-  return jsonify({"success": True})
+  new_file = (
+      f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
+  )
+  saved_name = save_chat_record(new_file, "Yeni Sohbet", [], [], uid=uid)
+  return jsonify({"success": True, "chat_file": saved_name, "title": "Yeni Sohbet"})
 
 
 @app.route("/get_gallery")
@@ -2133,11 +2262,15 @@ def chat():
     if raw_chat_file:
       chat_file = secure_filename(raw_chat_file)
     if not chat_file:
-      chat_file = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+      chat_file = (
+          f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
+      )
 
-    title = existing_rec.get("title") or make_default_title(
-        user_msg, bool(saved_img_rel)
-    )
+    current_title = existing_rec.get("title") or ""
+    if not current_title or current_title == "Yeni Sohbet":
+      title = make_default_title(user_msg, bool(saved_img_rel))
+    else:
+      title = current_title
 
     user_sessions[uid].append({
         "sender": "user",
@@ -2146,13 +2279,16 @@ def chat():
     })
     user_sessions[uid].append({"sender": "bot", "text": reply})
 
-    save_chat_record(chat_file, title, user_sessions[uid], saved_images, uid=uid)
+    saved_file = save_chat_record(
+        chat_file, title, user_sessions[uid], saved_images, uid=uid
+    )
 
     return jsonify({
         "response": reply,
-        "chat_file": chat_file,
+        "chat_file": saved_file,
         "title": title,
         "saved_images": saved_images,
+        "saved_image_url": saved_img_rel,
     })
   except Exception as general_e:
     print("GENEL HATA:", general_e)
