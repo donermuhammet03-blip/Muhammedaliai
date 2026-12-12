@@ -94,18 +94,25 @@ def get_system_persona(coding_mode=False):
   if coding_mode:
     return (
         base_rules
-        + " Şu an KODLAMA MODUNDASIN: Kullanıcı bir kod, oyun veya hata"
-        " paylaştığında 'şunu kontrol et' diye topu kullanıcıya atma; hatanın"
-        " gerçek sebebini tek cümlede net söyle ve doğrudan hatası giderilmiş,"
-        " eksiksiz, çalışır TAM KODU ``` dil ... ``` bloğu içinde ver. Kodu"
-        " yarım bırakma veya kesme."
+        + " Şu an ÜSTÜN KODLAMA MODUNDASIN: Kullanıcı bir oyun, 3D sahne,"
+        " yol sistemi veya hata düzeltmesi istediğinde asla basit kare kutular,"
+        " düz çizgiler veya sadece şerit kaydıran dandik kod yazma. Tek"
+        " dosyada çalışır, şık grafikli, ışıklı, derinlikli, oyuncu"
+        " kontrollü (WASD / yön tuşları + ekranda dokunmatik kontrol butonları)"
+        " ve kovalamaca/etkileşim mekaniği olan tam kod yaz. Gerekirse"
+        " Three.js (CDN) veya detaylı 3D perspektif/derinlikli sahne kur; yol"
+        " istendiğinde yol zemini, kenarları, çevre ve hareketli karakter/araç"
+        " sistemini eksiksiz kur. Hata düzeltmesi istenirse hatanın sebebini tek"
+        " cümlede net söyle ve doğrudan hatası giderilmiş, eksiksiz, çalışır"
+        " TAM KODU ```html ... ``` bloğu içinde ver. Kodu yarım bırakma veya"
+        " kesme."
     )
   return (
       base_rules
       + " Kullanıcı fotoğraf gönderdiyse fotoğrafı çok dikkatli incele ve ne"
       " olduğunu kanka tarzında anlat. Kod istenirse veya hata düzeltmesi"
-      " sorulursa doğrudan düzeltilmiş tam kodu ``` dil ... ``` bloğunda"
-      " ver. Cevapların kısa, net ve doğal olsun."
+      " sorulursa doğrudan düzeltilmiş tam kodu ```html ... ``` veya ``` dil ..."
+      " ``` bloğunda ver. Cevapların kısa, net ve doğal olsun."
   )
 
 
@@ -481,8 +488,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         .code-runner-panel {
             width: 100%;
-            max-width: 540px;
-            max-height: 88vh;
+            max-width: 560px;
+            max-height: 90vh;
             background: #181818;
             border: 2px solid #28a745;
             border-radius: 18px;
@@ -494,7 +501,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         #runnerCodeEditor {
             width: 100%;
-            min-height: 120px;
+            min-height: 110px;
             background: #0e0e0e;
             color: #00ff88;
             border: 1px solid #444;
@@ -506,8 +513,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         #runnerPreviewFrame {
             width: 100%;
-            height: 220px;
-            background: #ffffff;
+            height: 250px;
+            background: #0b101b;
             border: 1px solid #444;
             border-radius: 12px;
         }
@@ -857,7 +864,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             lastRunnerErrorText = "";
             const note = document.getElementById("runnerFixNote");
             if (note) { note.style.display = "none"; note.innerText = ""; }
-            document.getElementById("runnerTitle").innerText = "▶️ Kod Oynatıcı (" + (item.lang || "kod") + ")";
+            document.getElementById("runnerTitle").innerText = "▶️ 3D / Kod Oynatıcı (" + (item.lang || "kod") + ")";
             document.getElementById("runnerCodeEditor").value = item.code;
             const modal = document.getElementById("codeRunnerModal");
             modal.style.display = "flex";
@@ -984,7 +991,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         function extractCodeFromReply(replyText) {
-            const match = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/.exec(String(replyText || ""));
+            const match = /```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)```/.exec(String(replyText || ""));
             if (!match) return null;
             return {
                 lang: (match[1] || activeRunnerLang || "html").trim(),
@@ -1004,11 +1011,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (fixBtn) { fixBtn.disabled = true; fixBtn.innerText = "⏳ Düzeltiliyor..."; }
             if (note) {
                 note.style.display = "block";
-                note.innerText = "Hatayı analiz edip düzeltilmiş kodu hazırlıyorum Reis...";
+                note.innerText = "Hatayı ve eksikleri analiz edip üstün çalışan tam kodu hazırlıyorum Reis...";
             }
 
             const promptForFix =
-                `Aşağıdaki ${activeRunnerLang} kodundaki hatayı bul ve doğrudan çalışır, eksiksiz DÜZELTİLMİŞ TAM KODU tek bir \`\`\`${activeRunnerLang}\n...\n\`\`\` bloğu içinde ver. Kodu yarım bırakma ve 'şunu kontrol et' deme.\n` +
+                `Aşağıdaki ${activeRunnerLang} kodundaki hatayı veya eksik mekaniği (oyuncu hareketi, kovalamaca, 3D grafik/yol yapısı) bul ve doğrudan çalışır, eksiksiz DÜZELTİLMİŞ TAM KODU tek bir \`\`\`${activeRunnerLang}\n...\n\`\`\` bloğu içinde ver. Kodu yarım bırakma ve 'şunu kontrol et' deme.\n` +
                 (errInfo ? `Görülen hata: ${errInfo}\n` : "") +
                 `Kod:\n\`\`\`${activeRunnerLang}\n${currentCode}\n\`\`\``;
 
@@ -1034,7 +1041,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 const extracted = extractCodeFromReply(reply);
                 if (extracted && extracted.code) {
                     activeRunnerLang = (extracted.lang || activeRunnerLang).toLowerCase();
-                    document.getElementById("runnerTitle").innerText = "▶️ Kod Oynatıcı (" + activeRunnerLang + ")";
+                    document.getElementById("runnerTitle").innerText = "▶️ 3D / Kod Oynatıcı (" + activeRunnerLang + ")";
                     document.getElementById("runnerCodeEditor").value = extracted.code;
                     const explanation = reply.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, "").trim();
                     if (note) {
@@ -1062,7 +1069,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (!currentCode.trim()) return;
             closeCodeRunner();
             openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
-            document.getElementById("userInput").value = "Bu kodu incele ve geliştir:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
+            document.getElementById("userInput").value = "Bu kodu üstün 3D/grafik, oyuncu hareketi ve kovalamaca/yol mantığıyla geliştir ve düzelt:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
             sendMsg(false);
         }
 
@@ -1183,7 +1190,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 document.body.classList.add("coding-mode");
                 btn.innerText = "💻 Kodlama Modu: Açık";
                 startMatrixRain();
-                if (isRobotActive) speakSlowlyAndType("Kodlama modu açık Reis, 0 ve 1'ler akıyor!");
+                if (isRobotActive) speakSlowlyAndType("Üstün kodlama modu açık Reis, 3D ve sağlam kodlar geliyor!");
             } else {
                 document.body.classList.remove("coding-mode");
                 btn.innerText = "💻 Kodlama Modu: Kapalı";
