@@ -397,13 +397,116 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         body.coding-mode { background-color: #051108; }
         body.coding-mode #matrixRainCanvas { display: block; }
-        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#introOverlay):not(#robotModal):not(#miniRobotContainer) { position: relative; z-index: 1; }
+        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#introOverlay):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal) { position: relative; z-index: 1; }
         body.coding-mode .header { color: #00ff66; text-shadow: 0 0 10px rgba(0, 255, 102, 0.5); }
         body.coding-mode .tab-btn { border-color: #00ff66; }
         body.coding-mode .tab-btn.active { background: #00ff66; color: #051108; box-shadow: 0 0 12px rgba(0, 255, 102, 0.5); }
         body.coding-mode .tab-btn.robot-shortcut-btn { border-color: #00ff66; color: #00ff66; }
         body.coding-mode .msg-bot { border-left-color: #00ff66; }
-        body.coding-mode pre, body.coding-mode code { background: #0b1910; color: #7dffb3; padding: 6px 8px; border-radius: 10px; display: block; overflow-x: auto; border: 1px solid rgba(0,255,102,0.25); }
+        body.coding-mode .code-block-wrap { background: #0b1910; border-color: rgba(0,255,102,0.3); }
+        body.coding-mode .code-block-wrap pre, body.coding-mode .code-block-wrap code { color: #7dffb3; }
+
+        .code-block-wrap {
+            background: #141414;
+            border: 1px solid rgba(255, 204, 0, 0.3);
+            border-radius: 12px;
+            margin: 8px 0;
+            overflow: hidden;
+        }
+        .code-block-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 5px 10px;
+            font-size: 11px;
+            color: #bbb;
+        }
+        .btn-play-code {
+            background: #28a745;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 3px 9px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-play-code:hover { background: #218838; }
+        .code-block-wrap pre {
+            margin: 0;
+            padding: 8px 10px;
+            overflow-x: auto;
+            background: transparent;
+            border: none;
+        }
+        .code-block-wrap code {
+            font-family: Consolas, Monaco, 'Courier New', monospace;
+            font-size: 12px;
+            color: #fff3b0;
+            background: transparent;
+            border: none;
+            padding: 0;
+            display: block;
+        }
+
+        #codeRunnerModal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 30000;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+        }
+        .code-runner-panel {
+            width: 100%;
+            max-width: 540px;
+            max-height: 88vh;
+            background: #181818;
+            border: 2px solid #28a745;
+            border-radius: 18px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+        }
+        #runnerCodeEditor {
+            width: 100%;
+            min-height: 120px;
+            background: #0e0e0e;
+            color: #00ff88;
+            border: 1px solid #444;
+            border-radius: 12px;
+            padding: 8px;
+            font-family: Consolas, Monaco, 'Courier New', monospace;
+            font-size: 12px;
+            resize: vertical;
+        }
+        #runnerPreviewFrame {
+            width: 100%;
+            height: 220px;
+            background: #ffffff;
+            border: 1px solid #444;
+            border-radius: 12px;
+        }
+        #runnerConsoleOutput {
+            display: none;
+            background: #0b0b0b;
+            color: #7dffb3;
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 10px;
+            font-family: Consolas, Monaco, 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
 
         .top-bar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 36px; margin-bottom: 10px; padding-right: 92px; padding-left: 92px; }
         .header { width: 100%; text-align: center; color: var(--main-yellow); font-weight: 800; font-size: 18px; line-height: 1.25; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); }
@@ -609,6 +712,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="gallery-grid" id="galleryGrid"></div>
     </div>
 
+    <div id="codeRunnerModal" onclick="if(event.target===this) closeCodeRunner()">
+        <div class="code-runner-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <strong id="runnerTitle" style="color:#00ff88; font-size:14px;">▶️ Kod Oynatıcı</strong>
+                <div style="display:flex; gap:6px;">
+                    <button class="btn-play-code" onclick="executeRunnerCode()">🔄 Oynat</button>
+                    <button class="btn-red" style="padding:5px 10px; font-size:12px;" onclick="closeCodeRunner()">✕</button>
+                </div>
+            </div>
+            <textarea id="runnerCodeEditor" spellcheck="false"></textarea>
+            <iframe id="runnerPreviewFrame" sandbox="allow-scripts"></iframe>
+            <div id="runnerConsoleOutput"></div>
+        </div>
+    </div>
+
     <div id="chatsDrawerModal" onclick="if(event.target===this) closeChatsDrawer()">
         <div class="chats-drawer-panel">
             <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -687,6 +805,89 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             });
             return fetch(url, Object.assign({}, options, { headers }));
         }
+
+        const runnableSnippets = [];
+        let activeRunnerLang = "html";
+
+        function openCodeRunner(idx) {
+            const item = runnableSnippets[idx];
+            if (!item) return;
+            activeRunnerLang = (item.lang || "html").toLowerCase();
+            document.getElementById("runnerTitle").innerText = "▶️ Kod Oynatıcı (" + (item.lang || "kod") + ")";
+            document.getElementById("runnerCodeEditor").value = item.code;
+            document.getElementById("codeRunnerModal").style.display = "flex";
+            executeRunnerCode();
+        }
+
+        function closeCodeRunner() {
+            document.getElementById("codeRunnerModal").style.display = "none";
+            document.getElementById("runnerPreviewFrame").srcdoc = "";
+        }
+
+        function executeRunnerCode() {
+            const code = document.getElementById("runnerCodeEditor").value || "";
+            const frame = document.getElementById("runnerPreviewFrame");
+            const consoleBox = document.getElementById("runnerConsoleOutput");
+            const lang = activeRunnerLang;
+
+            if (lang === "js" || lang === "javascript") {
+                frame.style.display = "none";
+                consoleBox.style.display = "block";
+                consoleBox.innerText = "Çalışıyor...\n";
+                const wrappedHtml = `<!DOCTYPE html><html><body><script>
+                    (function(){
+                        const logs = [];
+                        const origLog = console.log;
+                        const origErr = console.error;
+                        function send(){ parent.postMessage({ type: 'runner_log', logs: logs }, '*'); }
+                        console.log = function(...args){
+                            logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' '));
+                            send();
+                            origLog.apply(console, args);
+                        };
+                        console.error = function(...args){
+                            logs.push('HATA: ' + args.map(a => String(a)).join(' '));
+                            send();
+                            origErr.apply(console, args);
+                        };
+                        window.onerror = function(msg, line){
+                            logs.push('HATA (Satır ' + line + '): ' + msg);
+                            send();
+                        };
+                        try {
+                            const res = (function(){ ${code} })();
+                            if (res !== undefined) { logs.push('Sonuç: ' + String(res)); }
+                            send();
+                        } catch (e) {
+                            logs.push('HATA: ' + e.message);
+                            send();
+                        }
+                    })();
+                <\/script></body></html>`;
+                frame.srcdoc = wrappedHtml;
+            } else if (lang === "css") {
+                frame.style.display = "block";
+                consoleBox.style.display = "none";
+                frame.srcdoc = `<!DOCTYPE html><html><head><style>${code}</style></head><body><div class="box" style="padding:20px;font-family:sans-serif;"><h3>CSS Önizleme Reis</h3><p>Stil kuralları bu kutuda oynatılıyor.</p><button>Buton</button></div></body></html>`;
+            } else {
+                frame.style.display = "block";
+                consoleBox.style.display = "none";
+                let doc = code;
+                if (!/<html[\s>]/i.test(doc)) {
+                    doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>body{font-family:sans-serif;margin:10px;}</style></head><body>${doc}</body></html>`;
+                }
+                frame.srcdoc = doc;
+            }
+        }
+
+        window.addEventListener("message", (event) => {
+            if (event.data && event.data.type === "runner_log") {
+                const consoleBox = document.getElementById("runnerConsoleOutput");
+                if (consoleBox) {
+                    consoleBox.innerText = (event.data.logs || []).join("\n") || "(Çıktı yok)";
+                }
+            }
+        });
 
         let chatHistory = [];
         let savedImages = [];
@@ -1190,14 +1391,40 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             });
         }
 
-        function formatBotText(raw) {
-            let escaped = String(raw || "")
+        function escapeHtml(str) {
+            return String(str || "")
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;");
-            return escaped.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, function(_, lang, code) {
-                return `<pre><code>${code.trim()}</code></pre>`;
-            });
+        }
+
+        function formatBotText(raw) {
+            const text = String(raw || "");
+            const codeRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
+            let result = "";
+            let lastIndex = 0;
+            let match;
+
+            while ((match = codeRegex.exec(text)) !== null) {
+                result += escapeHtml(text.slice(lastIndex, match.index)).replace(/\n/g, "<br>");
+                const lang = (match[1] || "kod").trim();
+                const codeBody = match[2].replace(/\n$/, "");
+                const snipIdx = runnableSnippets.length;
+                runnableSnippets.push({ lang, code: codeBody });
+
+                result += `
+                    <div class="code-block-wrap">
+                        <div class="code-block-header">
+                            <span>${escapeHtml(lang || "kod")}</span>
+                            <button type="button" class="btn-play-code" onclick="openCodeRunner(${snipIdx})">▶️ Oynat</button>
+                        </div>
+                        <pre><code>${escapeHtml(codeBody)}</code></pre>
+                    </div>`;
+                lastIndex = codeRegex.lastIndex;
+            }
+
+            result += escapeHtml(text.slice(lastIndex)).replace(/\n/g, "<br>");
+            return result;
         }
 
         function renderChat() {
