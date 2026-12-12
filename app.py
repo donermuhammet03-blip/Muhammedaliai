@@ -400,6 +400,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>🦁 MUHAMMED ALİ AI 🦁 & Galeri & Kamera</title>
     <style>
         :root { 
@@ -412,7 +414,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             --led-speaking: #ffcc00;
         }
         * { box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--main-red); color: white; margin: 0; padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); position: relative; min-height: 100dvh; overflow-x: hidden; touch-action: manipulation; transition: background-color 0.35s ease; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--main-red); color: white; margin: 0; padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); position: relative; width: 100%; max-width: 100%; min-height: 100dvh; overflow-x: hidden; touch-action: manipulation; transition: background-color 0.35s ease; }
 
         #matrixRainCanvas {
             display: none;
@@ -503,7 +505,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         .code-runner-panel {
             width: 100%;
-            max-width: 580px;
+            max-width: 680px;
             max-height: 92dvh;
             background: #181818;
             border: 2px solid #28a745;
@@ -528,7 +530,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         #runnerPreviewFrame {
             width: 100%;
-            height: 240px;
+            height: 250px;
             background: #0b101b;
             border: 1px solid #444;
             border-radius: 12px;
@@ -557,9 +559,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             line-height: 1.4;
         }
 
-        .top-bar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 38px; margin-bottom: 10px; padding-right: 96px; padding-left: 8px; }
-        .header { width: 100%; text-align: left; color: var(--main-yellow); font-weight: 800; font-size: 18px; line-height: 1.25; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); }
-        .btn-corner-chat { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: #181818; color: var(--main-yellow); border: 2px solid var(--main-yellow); padding: 7px 12px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
+        .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; margin-bottom: 10px; padding: 0 4px; width: 100%; }
+        .header { flex: 1; text-align: left; color: var(--main-yellow); font-weight: 800; font-size: 18px; line-height: 1.25; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); min-width: 0; }
+        .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .btn-corner-chat { background: #181818; color: var(--main-yellow); border: 2px solid var(--main-yellow); padding: 7px 11px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
         body.coding-mode .btn-corner-chat { color: #00ff66; border-color: #00ff66; }
 
         .status-badge { background: linear-gradient(135deg, #28a745, #1e7e34); color: white; text-align: center; padding: 9px; border-radius: 20px; font-weight: bold; margin-bottom: 10px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: all 0.3s; font-size: 13px; }
@@ -581,7 +584,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 15px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; }
         .btn-rename { background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow); border-radius: 10px; padding: 4px 9px; cursor: pointer; font-size: 12px; font-weight: bold; white-space: nowrap; }
 
-        #chatbox { padding: 14px; background: rgba(30, 30, 30, 0.94); border-radius: 22px; height: 42dvh; min-height: 180px; overflow-y: auto; margin-bottom: 10px; border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); }
+        #chatbox { padding: 14px; background: rgba(30, 30, 30, 0.94); border-radius: 22px; height: 50dvh; min-height: 200px; overflow-y: auto; margin-bottom: 10px; border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); }
         .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 12px; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 14px; }
         .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 12px; background: #2a2a2a; padding: 12px; border-radius: 18px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 14px; }
         .audio-controls { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
@@ -590,7 +593,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         .input-area { display: flex; gap: 6px; background: rgba(30, 30, 30, 0.95); padding: 8px; border-radius: 20px; border: 1px solid #333; align-items: center; width: 100%; }
         input[type="text"] { flex: 1; padding: 11px; border-radius: 15px; border: none; background: #2a2a2a; color: white; outline: none; font-size: 14px; min-width: 0; }
-        video, canvas { width: 100%; max-height: 46dvh; object-fit: cover; border-radius: 20px; background: #000; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+        video, canvas { width: 100%; max-height: 52dvh; object-fit: cover; border-radius: 20px; background: #000; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
         .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
         .gallery-card { background: var(--card-bg); padding: 10px; border-radius: 18px; text-align: center; border: 1px solid #333; }
         .gallery-card img { width: 100%; height: 130px; object-fit: cover; border-radius: 12px; }
@@ -600,22 +603,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         #chatImagePreviewArea { display: none; background: #2a2a2a; border: 1.5px dashed var(--main-yellow); border-radius: 15px; padding: 10px; margin-bottom: 8px; text-align: center; }
         #chatImgPreview { max-height: 120px; max-width: 90%; border-radius: 10px; margin-top: 6px; border: 1px solid var(--main-yellow); object-fit: contain; display: block; margin-left: auto; margin-right: auto; }
 
-        /* Yatay ekranda sadece sohbet kutusu yüksekliği alçalsın, yazı/buton/robot boyutları büyük kalsın */
         @media (orientation: landscape) and (max-height: 540px) {
             body { padding: 8px 14px; }
             .top-bar { margin-bottom: 6px; }
             .status-badge { padding: 7px; margin-bottom: 6px; }
             .nav-tabs { margin-bottom: 6px; }
             .controls, .chat-title-bar { margin-bottom: 6px; }
-            #chatbox { height: 28dvh; min-height: 92px; padding: 10px 12px; margin-bottom: 6px; }
-            #runnerPreviewFrame { height: 180px; }
+            #chatbox { height: 34dvh; min-height: 110px; padding: 10px 12px; margin-bottom: 6px; }
+            #runnerPreviewFrame { height: 190px; }
         }
 
         @media (min-width: 720px) {
-            body { max-width: 920px; margin: 0 auto; padding: 14px; }
-            .header { text-align: center; font-size: 20px; }
-            .top-bar { padding-left: 96px; padding-right: 96px; }
-            .gallery-grid { grid-template-columns: repeat(3, 1fr); }
+            body { width: 100%; max-width: 100%; margin: 0 auto; padding: 14px 20px; }
+            .gallery-grid { grid-template-columns: repeat(4, 1fr); }
+        }
+
+        :fullscreen body, :-webkit-full-screen body {
+            width: 100vw;
+            max-width: 100vw;
+            min-height: 100dvh;
+            padding: 12px 18px;
         }
 
         #chatsDrawerModal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: rgba(0,0,0,0.78); z-index: 20000; justify-content: flex-end; }
@@ -701,7 +708,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <div class="top-bar">
         <div class="header">🦁 MUHAMMED ALİ AI 🦁</div>
-        <button class="btn-corner-chat" onclick="openChatsDrawer()">💬 Sohbetler</button>
+        <div class="top-actions">
+            <button class="btn-corner-chat" id="fullscreenBtn" onclick="toggleFullscreenMode()" title="Tam Ekran Aç/Kapat">⛶ Tam Ekran</button>
+            <button class="btn-corner-chat" onclick="openChatsDrawer()">💬 Sohbetler</button>
+        </div>
     </div>
 
     <div id="statusToggle" class="status-badge" onclick="toggleMode()">Mod: Çevrim İçi (🦁 MUHAMMED ALİ AI 🦁)</div>
@@ -890,6 +900,49 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             });
             return fetch(finalUrl, Object.assign({}, options, { headers, credentials: "same-origin" }));
         }
+
+        function isFullscreenActive() {
+            return !!(document.fullscreenElement || document.webkitFullscreenElement);
+        }
+
+        function updateFullscreenButtonLabel() {
+            const btn = document.getElementById("fullscreenBtn");
+            if (!btn) return;
+            btn.innerText = isFullscreenActive() ? "🗗 Küçült" : "⛶ Tam Ekran";
+        }
+
+        function toggleFullscreenMode() {
+            const root = document.documentElement;
+            if (!isFullscreenActive()) {
+                const req = root.requestFullscreen || root.webkitRequestFullscreen;
+                if (req) {
+                    const p = req.call(root);
+                    if (p && p.catch) {
+                        p.catch(() => {
+                            window.scrollTo(0, 1);
+                        });
+                    }
+                } else {
+                    window.scrollTo(0, 1);
+                }
+            } else {
+                const ext = document.exitFullscreen || document.webkitExitFullscreen;
+                if (ext) {
+                    const p = ext.call(document);
+                    if (p && p.catch) p.catch(() => {});
+                }
+            }
+            setTimeout(updateFullscreenButtonLabel, 150);
+        }
+
+        document.addEventListener("fullscreenchange", () => {
+            updateFullscreenButtonLabel();
+            handleOrientationOrResize();
+        });
+        document.addEventListener("webkitfullscreenchange", () => {
+            updateFullscreenButtonLabel();
+            handleOrientationOrResize();
+        });
 
         window.__CODE_SNIPPETS__ = [];
         let activeRunnerLang = "html";
@@ -1238,6 +1291,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             persistClientUid(CLIENT_UID);
             ensureChatInputReady(false);
             syncRobotShortcutUI();
+            updateFullscreenButtonLabel();
             loadChatList(true);
             playIntroSequence();
         });
