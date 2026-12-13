@@ -384,9 +384,9 @@ def ask_ai_engine(
           return reply
         last_error = f"API Hatası ({resp.status_code}): {resp.text}"
         print(last_error)
-      except Exception as e:
-        last_error = str(e)
-        print(f"Motor Bağlantı Hatası ({model_name}):", e)
+      except Exception as e_err:
+        last_error = str(e_err)
+        print(f"Motor Bağlantı Hatası ({model_name}):", e_err)
         continue
 
   return (
@@ -576,9 +576,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
+        .url-bar-box { background: rgba(20, 20, 20, 0.94); border: 1px solid #444; border-radius: 18px; padding: 10px; margin-bottom: 10px; }
+        .url-bar-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .url-bar-row input { flex: 1; min-width: 170px; padding: 9px 12px; border-radius: 14px; border: 1.5px solid var(--main-yellow); background: #262626; color: #fff; font-size: 13px; outline: none; }
+        .url-viewer-panel { display: none; margin-top: 10px; background: #161616; border: 1.5px solid var(--main-yellow); border-radius: 16px; padding: 10px; }
+        .url-viewer-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
+        .url-frame { width: 100%; height: 280px; border: 1px solid #444; border-radius: 12px; background: #0e0e0e; }
+        .url-fallback-note { margin-top: 8px; font-size: 12px; color: #ddd; background: rgba(255, 204, 0, 0.1); border: 1px solid rgba(255, 204, 0, 0.3); border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+        .video-player-card { background: var(--card-bg); border: 1.5px solid var(--main-yellow); border-radius: 18px; padding: 12px; margin-bottom: 12px; }
+        .video-player-card video, .video-player-card iframe { width: 100%; height: 240px; border-radius: 12px; background: #000; border: none; }
+        .video-catalog-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .video-item-card { background: var(--card-bg); border: 1px solid #3a3a3a; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+        .video-item-title { font-weight: bold; font-size: 13px; color: var(--main-yellow); }
+        .video-item-sub { font-size: 11px; color: #bbb; }
+
         .controls { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
         select { background: var(--card-bg); color: white; border: 1.5px solid var(--main-yellow); padding: 9px; border-radius: 15px; flex: 1; font-size: 13px; outline: none; min-width: 150px; }
-        .btn-yellow { background: var(--main-yellow); color: black; border: none; padding: 9px 13px; border-radius: 15px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.2); font-size: 13px; white-space: nowrap; }
+        .btn-yellow { background: var(--main-yellow); color: black; border: none; padding: 9px 13px; border-radius: 15px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.2); font-size: 13px; white-space: nowrap; text-decoration: none; display: inline-block; }
         .btn-red { background: #d9534f; color: white; border: none; padding: 9px 13px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 13px; white-space: nowrap; }
 
         .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 15px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; }
@@ -588,7 +603,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 12px; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 14px; }
         .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 12px; background: #2a2a2a; padding: 12px; border-radius: 18px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 14px; }
         .audio-controls { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
-        .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 4px 10px; border-radius: 10px; font-size: 11px; cursor: pointer; }
+        .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 4px 10px; border-radius: 10px; font-size: 11px; cursor: pointer; text-decoration: none; display: inline-block; }
         .timer-badge { font-size: 11px; color: var(--main-yellow); margin-top: 6px; display: block; opacity: 0.9; }
 
         .input-area { display: flex; gap: 6px; background: rgba(30, 30, 30, 0.95); padding: 8px; border-radius: 20px; border: 1px solid #333; align-items: center; width: 100%; }
@@ -615,7 +630,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         @media (min-width: 720px) {
             body { width: 100%; max-width: 100%; margin: 0 auto; padding: 14px 20px; }
-            .gallery-grid { grid-template-columns: repeat(4, 1fr); }
+            .gallery-grid, .video-catalog-grid { grid-template-columns: repeat(4, 1fr); }
         }
 
         :fullscreen body, :-webkit-full-screen body {
@@ -716,8 +731,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <div id="statusToggle" class="status-badge" onclick="toggleMode()">Mod: Çevrim İçi (🦁 MUHAMMED ALİ AI 🦁)</div>
 
+    <div class="url-bar-box">
+        <div class="url-bar-row">
+            <input type="text" id="urlInput" placeholder="URL veya 'youtube' yaz (örn: youtube veya https://...)" onkeydown="if(event.key==='Enter') openTargetUrl()">
+            <button class="btn-yellow" onclick="openTargetUrl()">🌐 URL'yi Aç</button>
+            <button class="btn-red" id="closeUrlBtn" style="display:none;" onclick="closeTargetUrl()">✕</button>
+        </div>
+        <div class="url-viewer-panel" id="urlViewerPanel">
+            <div class="url-viewer-top">
+                <span id="urlActiveLabel" style="color:var(--main-yellow); font-weight:bold; word-break:break-all;"></span>
+                <a id="urlExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-audio">↗ Yeni Sekmede Aç</a>
+            </div>
+            <iframe id="urlTargetFrame" class="url-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+            <div class="url-fallback-note">
+                <span>Site sayfa içinde açılmıyorsa (X-Frame / CSP engeli) yeni sekmede açabilirsin.</span>
+                <a id="urlFallbackBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-yellow" style="padding:6px 10px; font-size:12px;">Yeni Sekmede Aç</a>
+            </div>
+        </div>
+    </div>
+
     <div class="nav-tabs">
         <button class="tab-btn active" onclick="openTab('chatTab', this)">Sohbet</button>
+        <button class="tab-btn" onclick="openTab('videoTab', this)">🎬 Video</button>
         <button class="tab-btn" onclick="openTab('camTab', this)">Kamera</button>
         <button class="tab-btn" onclick="openTab('galleryTab', this)">Galeri</button>
         <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()" title="Robotu Çağır / Konuş">🤖 Robot</button>
@@ -754,6 +789,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="btn-yellow" onclick="startVoice('userInput')">🎙️</button>
             <button class="btn-yellow" onclick="sendMsg(false)">Gönder</button>
         </div>
+    </div>
+
+    <div id="videoTab" class="tab-content">
+        <div class="video-player-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <strong id="videoPlayerTitle" style="color:var(--main-yellow); font-size:14px;">🎬 Video / Film Oynatıcı</strong>
+                <a id="videoPlayerExternal" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="btn-audio">↗ YouTube / Dış Bağlantı</a>
+            </div>
+            <div id="videoPlayerStage">
+                <video id="mp4VideoPlayer" controls playsinline></video>
+                <iframe id="embedVideoPlayer" style="display:none;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+        </div>
+        <div class="video-catalog-grid" id="videoCatalogGrid"></div>
     </div>
 
     <div id="camTab" class="tab-content">
@@ -899,6 +948,151 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 "X-Client-Id": CLIENT_UID
             });
             return fetch(finalUrl, Object.assign({}, options, { headers, credentials: "same-origin" }));
+        }
+
+        const SAMPLE_VIDEOS = [
+            {
+                title: "Big Buck Bunny (Açık Kısa Film)",
+                category: "Animasyon",
+                type: "mp4",
+                src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+                watchUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+            },
+            {
+                title: "Elephants Dream (Kısa Film)",
+                category: "Bilim Kurgu Animasyon",
+                type: "mp4",
+                src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+                watchUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"
+            },
+            {
+                title: "Sintel (Açık Kısa Film)",
+                category: "Macera Animasyon",
+                type: "mp4",
+                src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+                watchUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
+            },
+            {
+                title: "Tears of Steel (Kısa Film)",
+                category: "Efekt & Film",
+                type: "mp4",
+                src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+                watchUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
+            }
+        ];
+
+        function normalizeUrlInput(raw) {
+            const trimmed = (raw || "").trim();
+            if (!trimmed) return null;
+            if (trimmed.toLowerCase() === "youtube" || trimmed.toLowerCase() === "yt") {
+                return { externalUrl: "https://www.youtube.com", embedUrl: "https://www.youtube.com", isYouTubeHome: true };
+            }
+            let full = trimmed;
+            if (!/^https?:\/\//i.test(full)) {
+                full = "https://" + full;
+            }
+            try {
+                const u = new URL(full);
+                const host = u.hostname.toLowerCase();
+                let embedUrl = u.toString();
+                if (host.includes("youtu.be")) {
+                    const vid = u.pathname.replace("/", "").trim();
+                    if (vid) embedUrl = "https://www.youtube.com/embed/" + encodeURIComponent(vid);
+                } else if (host.includes("youtube.com")) {
+                    const vid = u.searchParams.get("v");
+                    if (vid) {
+                        embedUrl = "https://www.youtube.com/embed/" + encodeURIComponent(vid);
+                    } else if (u.pathname.startsWith("/shorts/")) {
+                        const sid = u.pathname.split("/shorts/")[1]?.split("/")[0];
+                        if (sid) embedUrl = "https://www.youtube.com/embed/" + encodeURIComponent(sid);
+                    }
+                }
+                return { externalUrl: u.toString(), embedUrl, isYouTubeHome: false };
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function openTargetUrl() {
+            const inp = document.getElementById("urlInput");
+            const parsed = normalizeUrlInput(inp ? inp.value : "");
+            if (!parsed) {
+                alert("Geçerli bir URL veya 'youtube' yaz Reis.");
+                return;
+            }
+            if (parsed.isYouTubeHome) {
+                window.open(parsed.externalUrl, "_blank", "noopener,noreferrer");
+            }
+            const panel = document.getElementById("urlViewerPanel");
+            const closeBtn = document.getElementById("closeUrlBtn");
+            const lbl = document.getElementById("urlActiveLabel");
+            const ext1 = document.getElementById("urlExternalLink");
+            const ext2 = document.getElementById("urlFallbackBtn");
+            const frame = document.getElementById("urlTargetFrame");
+
+            if (lbl) lbl.innerText = parsed.externalUrl;
+            if (ext1) ext1.href = parsed.externalUrl;
+            if (ext2) ext2.href = parsed.externalUrl;
+            if (frame) frame.src = parsed.embedUrl;
+            if (panel) panel.style.display = "block";
+            if (closeBtn) closeBtn.style.display = "inline-block";
+        }
+
+        function closeTargetUrl() {
+            const panel = document.getElementById("urlViewerPanel");
+            const closeBtn = document.getElementById("closeUrlBtn");
+            const frame = document.getElementById("urlTargetFrame");
+            if (frame) frame.src = "about:blank";
+            if (panel) panel.style.display = "none";
+            if (closeBtn) closeBtn.style.display = "none";
+        }
+
+        function playVideoItem(index) {
+            const item = SAMPLE_VIDEOS[index];
+            if (!item) return;
+            const titleEl = document.getElementById("videoPlayerTitle");
+            const extEl = document.getElementById("videoPlayerExternal");
+            const mp4El = document.getElementById("mp4VideoPlayer");
+            const ifrEl = document.getElementById("embedVideoPlayer");
+
+            if (titleEl) titleEl.innerText = "🎬 " + item.title;
+            if (extEl) extEl.href = item.watchUrl;
+
+            if (item.type === "mp4") {
+                if (ifrEl) { ifrEl.style.display = "none"; ifrEl.src = "about:blank"; }
+                if (mp4El) {
+                    mp4El.style.display = "block";
+                    mp4El.src = item.src;
+                    mp4El.play().catch(() => {});
+                }
+            } else {
+                if (mp4El) { mp4El.pause(); mp4El.style.display = "none"; }
+                if (ifrEl) { ifrEl.style.display = "block"; ifrEl.src = item.src; }
+            }
+        }
+
+        function renderVideoCatalog() {
+            const grid = document.getElementById("videoCatalogGrid");
+            if (!grid) return;
+            grid.innerHTML = "";
+            SAMPLE_VIDEOS.forEach((v, idx) => {
+                const card = document.createElement("div");
+                card.className = "video-item-card";
+                card.innerHTML = `
+                    <div>
+                        <div class="video-item-title">${escapeHtml(v.title)}</div>
+                        <div class="video-item-sub">${escapeHtml(v.category)}</div>
+                    </div>
+                    <button type="button" class="btn-yellow" style="padding:7px 10px; font-size:12px;" onclick="playVideoItem(${idx})">▶ Oynat</button>
+                `;
+                grid.appendChild(card);
+            });
+            if (SAMPLE_VIDEOS.length > 0) {
+                const mp4El = document.getElementById("mp4VideoPlayer");
+                const titleEl = document.getElementById("videoPlayerTitle");
+                if (mp4El && !mp4El.src) mp4El.src = SAMPLE_VIDEOS[0].src;
+                if (titleEl) titleEl.innerText = "🎬 " + SAMPLE_VIDEOS[0].title;
+            }
         }
 
         function isFullscreenActive() {
@@ -1292,6 +1486,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             ensureChatInputReady(false);
             syncRobotShortcutUI();
             updateFullscreenButtonLabel();
+            renderVideoCatalog();
             loadChatList(true);
             playIntroSequence();
         });
@@ -1732,6 +1927,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             document.getElementById(tabId).classList.add("active");
             if (btn) btn.classList.add("active");
             if(tabId === "galleryTab") loadGallery();
+            if(tabId === "videoTab") renderVideoCatalog();
             if(tabId === "chatTab") ensureChatInputReady(false);
         }
 
