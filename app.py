@@ -429,10 +429,31 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode #matrixRainCanvas { display: block; }
         body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#introOverlay):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal) { position: relative; z-index: 1; }
         body.coding-mode .header { color: #00ff66; text-shadow: 0 0 10px rgba(0, 255, 102, 0.5); }
-        body.coding-mode .tab-btn { border-color: #00ff66; }
+        body.coding-mode .tab-btn { border-color: #00ff66; color: #b8ffd2; }
         body.coding-mode .tab-btn.active { background: #00ff66; color: #051108; box-shadow: 0 0 12px rgba(0, 255, 102, 0.5); }
         body.coding-mode .tab-btn.robot-shortcut-btn { border-color: #00ff66; color: #00ff66; }
-        body.coding-mode .msg-bot { border-left-color: #00ff66; }
+        body.coding-mode .btn-yellow { background: #00ff66; color: #051108; box-shadow: 0 2px 8px rgba(0, 255, 102, 0.3); }
+        body.coding-mode .btn-rename { border-color: #00ff66; color: #00ff66; }
+        body.coding-mode .btn-audio { border-color: #00ff66; color: #00ff66; }
+        body.coding-mode .timer-badge { color: #00ff66; }
+        body.coding-mode .msg-user { color: #00ff66; }
+        body.coding-mode .msg-bot { border-left-color: #00ff66; border-color: rgba(0, 255, 102, 0.25); }
+        body.coding-mode select,
+        body.coding-mode .url-bar-row input,
+        body.coding-mode .chat-title-bar,
+        body.coding-mode #chatbox,
+        body.coding-mode .input-area,
+        body.coding-mode .url-bar-box,
+        body.coding-mode .video-player-card,
+        body.coding-mode .video-item-card,
+        body.coding-mode .gallery-card,
+        body.coding-mode .upload-box,
+        body.coding-mode #camChatBox { border-color: rgba(0, 255, 102, 0.45); }
+        body.coding-mode .video-item-title,
+        body.coding-mode .cam-prompt-label,
+        body.coding-mode #currentChatTitleLabel,
+        body.coding-mode #urlActiveLabel,
+        body.coding-mode #videoPlayerTitle { color: #00ff66; }
         body.coding-mode .code-block-wrap { background: #0b1910; border-color: rgba(0,255,102,0.3); }
         body.coding-mode .code-block-wrap pre, body.coding-mode .code-block-wrap code { color: #7dffb3; }
 
@@ -648,6 +669,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode .chats-drawer-panel { border-left-color: #00ff66; background: #07140b; }
         .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
+        body.coding-mode .chat-list-item.active-chat { border-color: #00ff66; background: #0d2b16; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
 
         #introOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: #000000; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 15px; overflow: hidden; }
@@ -946,6 +968,75 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             return saved;
         }
         const CLIENT_UID = getOrCreateClientUid();
+
+        const LOCAL_CHATS_STORE_KEY = "ma_ai_local_chats_v1_" + CLIENT_UID;
+        const LOCAL_ACTIVE_CHAT_KEY = "ma_ai_active_chat_v1_" + CLIENT_UID;
+
+        function readLocalChatsMap() {
+            try {
+                const raw = localStorage.getItem(LOCAL_CHATS_STORE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === "object") ? parsed : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function writeLocalChatsMap(mapObj) {
+            try {
+                localStorage.setItem(LOCAL_CHATS_STORE_KEY, JSON.stringify(mapObj || {}));
+            } catch (_) {}
+        }
+
+        function saveChatToLocalStore(fileName, title, messagesList, savedImgsList) {
+            if (!fileName) return;
+            const mapObj = readLocalChatsMap();
+            mapObj[fileName] = {
+                file: fileName,
+                title: title || "Yeni Sohbet",
+                updated_at: Date.now(),
+                messages: Array.isArray(messagesList) ? messagesList : [],
+                saved_images: Array.isArray(savedImgsList) ? savedImgsList : []
+            };
+            writeLocalChatsMap(mapObj);
+            try { localStorage.setItem(LOCAL_ACTIVE_CHAT_KEY, fileName); } catch (_) {}
+        }
+
+        function buildChatsListFromLocal() {
+            const mapObj = readLocalChatsMap();
+            return Object.values(mapObj)
+                .filter(item => item && item.file)
+                .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
+                .map(item => ({
+                    file: item.file,
+                    title: item.title || "Yeni Sohbet",
+                    image_count: Array.isArray(item.saved_images) ? item.saved_images.length : 0
+                }));
+        }
+
+        function syncLocalChatsToServerIfNeeded(serverItems) {
+            const localMap = readLocalChatsMap();
+            const localKeys = Object.keys(localMap);
+            if (!localKeys.length) return;
+            const serverSet = new Set((serverItems || []).map(x => x.file));
+            localKeys.forEach(fname => {
+                const rec = localMap[fname];
+                if (!rec || !Array.isArray(rec.messages) || !rec.messages.length) return;
+                if (!serverSet.has(fname)) {
+                    apiFetch("/sync_chat", {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({
+                            chat_file: fname,
+                            title: rec.title || "Yeni Sohbet",
+                            messages: rec.messages,
+                            saved_images: rec.saved_images || [],
+                            client_uid: CLIENT_UID
+                        })
+                    }).catch(() => {});
+                }
+            });
+        }
 
         function apiFetch(url, options = {}) {
             const sep = url.includes("?") ? "&" : "?";
@@ -1492,6 +1583,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         window.addEventListener("DOMContentLoaded", () => {
             persistClientUid(CLIENT_UID);
+            try {
+                const lastActive = localStorage.getItem(LOCAL_ACTIVE_CHAT_KEY);
+                if (lastActive) currentChatFile = lastActive;
+            } catch (_) {}
             ensureChatInputReady(false);
             syncRobotShortcutUI();
             updateFullscreenButtonLabel();
@@ -1649,6 +1744,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (nextTitle === null) return;
             const trimmed = nextTitle.trim();
             if (!trimmed) return;
+            const localMap = readLocalChatsMap();
+            if (localMap[filename]) {
+                localMap[filename].title = trimmed;
+                localMap[filename].updated_at = Date.now();
+                writeLocalChatsMap(localMap);
+            }
             apiFetch("/rename_chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
@@ -1664,6 +1765,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     loadChatList(false);
                     renderDrawerChats();
                 }
+            })
+            .catch(() => {
+                if (filename === currentChatFile) {
+                    currentChatTitle = trimmed;
+                    updateChatHeaderUI();
+                }
+                loadChatList(false);
             });
         }
 
@@ -1923,6 +2031,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 updateChatHeaderUI();
                 chatHistory.push({sender: "user", text: promptText ? promptText : "[Fotoğraf Gönderildi]"});
                 chatHistory.push({sender: "bot", text: reply});
+                if (currentChatFile) saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
                 renderChat();
                 speakSlowlyAndType(reply);
                 loadChatList(false);
@@ -1940,23 +2049,42 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if(tabId === "chatTab") ensureChatInputReady(false);
         }
 
+        function applyChatsSelectAndAutoOpen(listItems, autoOpenLatest) {
+            chatsMeta = Array.isArray(listItems) ? listItems : [];
+            let s = document.getElementById("chatSelect");
+            s.innerHTML = '<option value="">Sohbet Seç...</option>';
+            chatsMeta.forEach(f=>{
+                let selected = (f.file === currentChatFile) ? "selected" : "";
+                s.innerHTML += `<option value="${escapeHtml(f.file)}" ${selected}>${escapeHtml(f.title)}</option>`;
+            });
+            if (autoOpenLatest && chatsMeta.length > 0) {
+                const existsCurrent = currentChatFile && chatsMeta.some(x => x.file === currentChatFile);
+                const targetFile = existsCurrent ? currentChatFile : chatsMeta[0].file;
+                currentChatFile = targetFile;
+                s.value = targetFile;
+                loadChat(targetFile, true);
+            }
+            if (document.getElementById("chatsDrawerModal").style.display === "flex") {
+                renderDrawerChats();
+            }
+        }
+
         function loadChatList(autoOpenLatest = false) {
+            const localList = buildChatsListFromLocal();
+            if (localList.length > 0) {
+                applyChatsSelectAndAutoOpen(localList, autoOpenLatest);
+            }
             apiFetch("/get_chats").then(r=>r.json()).then(items=>{
-                chatsMeta = Array.isArray(items) ? items : [];
-                let s = document.getElementById("chatSelect");
-                s.innerHTML = '<option value="">Sohbet Seç...</option>';
-                chatsMeta.forEach(f=>{
-                    let selected = (f.file === currentChatFile) ? "selected" : "";
-                    s.innerHTML += `<option value="${escapeHtml(f.file)}" ${selected}>${escapeHtml(f.title)}</option>`;
+                const serverList = Array.isArray(items) ? items : [];
+                syncLocalChatsToServerIfNeeded(serverList);
+                const mergedMap = new Map();
+                serverList.forEach(it => mergedMap.set(it.file, it));
+                localList.forEach(it => {
+                    if (!mergedMap.has(it.file)) mergedMap.set(it.file, it);
                 });
-                if (autoOpenLatest && chatsMeta.length > 0) {
-                    const targetFile = currentChatFile || chatsMeta[0].file;
-                    currentChatFile = targetFile;
-                    s.value = targetFile;
-                    loadChat(targetFile, true);
-                }
-                if (document.getElementById("chatsDrawerModal").style.display === "flex") {
-                    renderDrawerChats();
+                const merged = Array.from(mergedMap.values());
+                if (merged.length > 0) {
+                    applyChatsSelectAndAutoOpen(merged, autoOpenLatest && !localList.length);
                 }
             }).catch(()=>{});
         }
@@ -1964,17 +2092,45 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function loadChat(filename, silent = false) {
             if(!filename) return;
             currentChatFile = filename;
+            try { localStorage.setItem(LOCAL_ACTIVE_CHAT_KEY, filename); } catch (_) {}
+            const localMap = readLocalChatsMap();
+            const localRec = localMap[filename];
+            if (localRec && Array.isArray(localRec.messages) && localRec.messages.length) {
+                chatHistory = localRec.messages.slice();
+                savedImages = Array.isArray(localRec.saved_images) ? localRec.saved_images.slice() : [];
+                currentChatTitle = localRec.title || filename;
+                let s = document.getElementById("chatSelect");
+                if (s) s.value = currentChatFile;
+                updateChatHeaderUI();
+                renderChat();
+            }
             apiFetch("/get_chat/" + encodeURIComponent(filename)).then(r=>r.json()).then(data=>{
-                chatHistory = Array.isArray(data.messages) ? data.messages : [];
-                savedImages = Array.isArray(data.saved_images) ? data.saved_images : [];
-                currentChatTitle = data.title || filename;
+                const srvMsgs = Array.isArray(data.messages) ? data.messages : [];
+                if (srvMsgs.length > 0) {
+                    chatHistory = srvMsgs;
+                    savedImages = Array.isArray(data.saved_images) ? data.saved_images : [];
+                    currentChatTitle = data.title || filename;
+                    saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
+                } else if (localRec && Array.isArray(localRec.messages) && localRec.messages.length) {
+                    apiFetch("/sync_chat", {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({
+                            chat_file: currentChatFile,
+                            title: currentChatTitle,
+                            messages: chatHistory,
+                            saved_images: savedImages,
+                            client_uid: CLIENT_UID
+                        })
+                    }).catch(() => {});
+                }
                 let s = document.getElementById("chatSelect");
                 if (s) s.value = currentChatFile;
                 updateChatHeaderUI();
                 renderChat();
                 ensureChatInputReady(false);
                 if(!silent && isRobotActive) speakSlowlyAndType("Sohbet yüklendi Reis!");
-            });
+            }).catch(()=>{});
         }
 
         function escapeHtml(str) {
@@ -2195,6 +2351,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
                 chatHistory.push({sender: "user", text: msg || "[Görsel Gönderildi]", image_url: data.saved_image_url || null});
                 chatHistory.push({sender: "bot", text: reply});
+                if (currentChatFile) {
+                    saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
+                }
 
                 let loadingElem = document.getElementById(loadingId);
                 const tempHolder = document.createElement("div");
@@ -2270,6 +2429,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     if (data && data.chat_file) {
                         currentChatFile = data.chat_file;
                         currentChatTitle = data.title || "Yeni Sohbet";
+                        saveChatToLocalStore(currentChatFile, currentChatTitle, [], []);
                         updateChatHeaderUI();
                         loadChatList(false);
                     }
@@ -2376,6 +2536,30 @@ def get_chat(filename):
     user_sessions[uid] = list(rec["messages"])
     return jsonify(rec)
   return jsonify({"title": "Yeni Sohbet", "messages": [], "saved_images": []})
+
+
+@app.route("/sync_chat", methods=["POST"])
+def sync_chat():
+  uid = _get_uid()
+  req = request.json or {}
+  raw_file = req.get("chat_file") or (
+      f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
+  )
+  safe_name = secure_filename(raw_file)
+  if not safe_name.endswith(".json"):
+    safe_name += ".json"
+  title = (req.get("title") or "Yeni Sohbet").strip()[:45]
+  messages_in = req.get("messages")
+  saved_imgs_in = req.get("saved_images")
+  if not isinstance(messages_in, list):
+    messages_in = []
+  if not isinstance(saved_imgs_in, list):
+    saved_imgs_in = []
+  saved_name = save_chat_record(
+      safe_name, title, messages_in, saved_imgs_in, uid=uid
+  )
+  user_sessions[uid] = list(messages_in)
+  return jsonify({"success": True, "chat_file": saved_name, "title": title})
 
 
 @app.route("/rename_chat", methods=["POST"])
