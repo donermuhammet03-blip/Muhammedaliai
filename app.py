@@ -414,7 +414,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             --led-speaking: #ffcc00;
         }
         * { box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--main-red); color: white; margin: 0; padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); position: relative; width: 100%; max-width: 100%; min-height: 100dvh; overflow-x: hidden; touch-action: manipulation; transition: background-color 0.35s ease; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--main-red); color: white; margin: 0; padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); position: relative; width: 100%; max-width: 100%; min-height: 100dvh; overflow-x: hidden; touch-action: manipulation; transition: background-color 0.35s ease; }
 
         #matrixRainCanvas {
             display: none;
@@ -559,77 +559,80 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             line-height: 1.4;
         }
 
-        .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; margin-bottom: 10px; padding: 0 4px; width: 100%; }
-        .header { flex: 1; text-align: left; color: var(--main-yellow); font-weight: 800; font-size: 18px; line-height: 1.25; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); min-width: 0; }
-        .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-        .btn-corner-chat { background: #181818; color: var(--main-yellow); border: 2px solid var(--main-yellow); padding: 7px 11px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
+        .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; margin-bottom: 8px; padding: 0 2px; width: 100%; }
+        .header { flex: 1; text-align: left; color: var(--main-yellow); font-weight: 800; font-size: 15px; line-height: 1.2; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); min-width: 0; }
+        .top-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .btn-corner-chat { background: #181818; color: var(--main-yellow); border: 1.5px solid var(--main-yellow); padding: 5px 8px; border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 11px; white-space: nowrap; }
         body.coding-mode .btn-corner-chat { color: #00ff66; border-color: #00ff66; }
 
-        .status-badge { background: linear-gradient(135deg, #28a745, #1e7e34); color: white; text-align: center; padding: 9px; border-radius: 20px; font-weight: bold; margin-bottom: 10px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: all 0.3s; font-size: 13px; }
+        .status-badge { background: linear-gradient(135deg, #28a745, #1e7e34); color: white; text-align: center; padding: 7px; border-radius: 16px; font-weight: bold; margin-bottom: 8px; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,0.3); transition: all 0.3s; font-size: 12px; }
         .status-badge.offline { background: linear-gradient(135deg, #6c757d, #495057); }
 
-        .nav-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: nowrap; width: 100%; }
-        .tab-btn { flex: 1; padding: 10px 6px; background: #222; color: #ccc; border: 2px solid var(--main-yellow); border-radius: 18px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 12px; white-space: nowrap; min-width: 0; }
-        .tab-btn.active { background: var(--main-yellow); color: #000; box-shadow: 0 0 12px rgba(255, 204, 0, 0.5); }
-        .tab-btn.robot-shortcut-btn { flex: 0 0 auto; background: #111; color: var(--led-color); border-color: var(--led-color); padding: 10px 10px; }
+        .nav-tabs { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: nowrap; width: 100%; }
+        .tab-btn { flex: 1; padding: 7px 4px; background: #222; color: #ccc; border: 1.5px solid var(--main-yellow); border-radius: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 11px; white-space: nowrap; min-width: 0; }
+        .tab-btn.active { background: var(--main-yellow); color: #000; box-shadow: 0 0 10px rgba(255, 204, 0, 0.45); }
+        .tab-btn.robot-shortcut-btn { flex: 0 0 auto; background: #111; color: var(--led-color); border-color: var(--led-color); padding: 7px 7px; font-size: 11px; }
         .tab-btn.robot-shortcut-btn.off { color: #aaa; border-color: #666; }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
-        .url-bar-box { background: rgba(20, 20, 20, 0.94); border: 1px solid #444; border-radius: 18px; padding: 10px; margin-bottom: 10px; }
-        .url-bar-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-        .url-bar-row input { flex: 1; min-width: 170px; padding: 9px 12px; border-radius: 14px; border: 1.5px solid var(--main-yellow); background: #262626; color: #fff; font-size: 13px; outline: none; }
-        .url-viewer-panel { display: none; margin-top: 10px; background: #161616; border: 1.5px solid var(--main-yellow); border-radius: 16px; padding: 10px; }
-        .url-viewer-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
-        .url-frame { width: 100%; height: 280px; border: 1px solid #444; border-radius: 12px; background: #0e0e0e; }
-        .url-fallback-note { margin-top: 8px; font-size: 12px; color: #ddd; background: rgba(255, 204, 0, 0.1); border: 1px solid rgba(255, 204, 0, 0.3); border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .url-bar-box { background: rgba(20, 20, 20, 0.94); border: 1px solid #444; border-radius: 14px; padding: 7px; margin-bottom: 8px; }
+        .url-bar-row { display: flex; gap: 5px; align-items: center; flex-wrap: nowrap; width: 100%; }
+        .url-bar-row input { flex: 1; min-width: 90px; padding: 6px 9px; border-radius: 11px; border: 1px solid var(--main-yellow); background: #262626; color: #fff; font-size: 12px; outline: none; }
+        .url-bar-row .btn-yellow, .url-bar-row .btn-red { padding: 6px 9px; font-size: 11px; border-radius: 11px; }
+        .url-viewer-panel { display: none; margin-top: 8px; background: #161616; border: 1.5px solid var(--main-yellow); border-radius: 14px; padding: 8px; }
+        .url-viewer-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; font-size: 11px; }
+        .url-frame { width: 100%; height: 240px; border: 1px solid #444; border-radius: 10px; background: #0e0e0e; }
+        .url-fallback-note { margin-top: 6px; font-size: 11px; color: #ddd; background: rgba(255, 204, 0, 0.1); border: 1px solid rgba(255, 204, 0, 0.3); border-radius: 9px; padding: 6px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 
-        .video-player-card { background: var(--card-bg); border: 1.5px solid var(--main-yellow); border-radius: 18px; padding: 12px; margin-bottom: 12px; }
-        .video-player-card video, .video-player-card iframe { width: 100%; height: 240px; border-radius: 12px; background: #000; border: none; }
-        .video-catalog-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-        .video-item-card { background: var(--card-bg); border: 1px solid #3a3a3a; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
-        .video-item-title { font-weight: bold; font-size: 13px; color: var(--main-yellow); }
-        .video-item-sub { font-size: 11px; color: #bbb; }
+        .video-player-card { background: var(--card-bg); border: 1.5px solid var(--main-yellow); border-radius: 16px; padding: 10px; margin-bottom: 10px; }
+        .video-player-card video, .video-player-card iframe { width: 100%; height: 220px; border-radius: 12px; background: #000; border: none; }
+        .video-catalog-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .video-item-card { background: var(--card-bg); border: 1px solid #3a3a3a; border-radius: 14px; padding: 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+        .video-item-title { font-weight: bold; font-size: 12px; color: var(--main-yellow); }
+        .video-item-sub { font-size: 10px; color: #bbb; }
 
-        .controls { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
-        select { background: var(--card-bg); color: white; border: 1.5px solid var(--main-yellow); padding: 9px; border-radius: 15px; flex: 1; font-size: 13px; outline: none; min-width: 150px; }
-        .btn-yellow { background: var(--main-yellow); color: black; border: none; padding: 9px 13px; border-radius: 15px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.2); font-size: 13px; white-space: nowrap; text-decoration: none; display: inline-block; }
-        .btn-red { background: #d9534f; color: white; border: none; padding: 9px 13px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 13px; white-space: nowrap; }
+        .controls { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+        select { background: var(--card-bg); color: white; border: 1.5px solid var(--main-yellow); padding: 7px; border-radius: 12px; flex: 1; font-size: 12px; outline: none; min-width: 130px; }
+        .btn-yellow { background: var(--main-yellow); color: black; border: none; padding: 7px 10px; border-radius: 12px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2); font-size: 12px; white-space: nowrap; text-decoration: none; display: inline-block; }
+        .btn-red { background: #d9534f; color: white; border: none; padding: 7px 10px; border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
 
-        .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 15px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; }
-        .btn-rename { background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow); border-radius: 10px; padding: 4px 9px; cursor: pointer; font-size: 12px; font-weight: bold; white-space: nowrap; }
+        .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 12px; padding: 6px 10px; margin-bottom: 8px; font-size: 12px; }
+        .btn-rename { background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow); border-radius: 9px; padding: 3px 8px; cursor: pointer; font-size: 11px; font-weight: bold; white-space: nowrap; }
 
-        #chatbox { padding: 14px; background: rgba(30, 30, 30, 0.94); border-radius: 22px; height: 50dvh; min-height: 200px; overflow-y: auto; margin-bottom: 10px; border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); }
-        .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 12px; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 14px; }
-        .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 12px; background: #2a2a2a; padding: 12px; border-radius: 18px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 14px; }
-        .audio-controls { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
-        .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 4px 10px; border-radius: 10px; font-size: 11px; cursor: pointer; text-decoration: none; display: inline-block; }
-        .timer-badge { font-size: 11px; color: var(--main-yellow); margin-top: 6px; display: block; opacity: 0.9; }
+        #chatbox { padding: 12px; background: rgba(30, 30, 30, 0.94); border-radius: 18px; height: 48dvh; min-height: 180px; overflow-y: auto; margin-bottom: 8px; border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); }
+        .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 10px; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 13px; }
+        .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 10px; background: #2a2a2a; padding: 10px; border-radius: 16px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.45; font-size: 13px; }
+        .audio-controls { margin-top: 6px; display: flex; gap: 5px; flex-wrap: wrap; }
+        .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 3px 8px; border-radius: 9px; font-size: 11px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .timer-badge { font-size: 11px; color: var(--main-yellow); margin-top: 5px; display: block; opacity: 0.9; }
 
-        .input-area { display: flex; gap: 6px; background: rgba(30, 30, 30, 0.95); padding: 8px; border-radius: 20px; border: 1px solid #333; align-items: center; width: 100%; }
-        input[type="text"] { flex: 1; padding: 11px; border-radius: 15px; border: none; background: #2a2a2a; color: white; outline: none; font-size: 14px; min-width: 0; }
-        video, canvas { width: 100%; max-height: 52dvh; object-fit: cover; border-radius: 20px; background: #000; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
-        .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-        .gallery-card { background: var(--card-bg); padding: 10px; border-radius: 18px; text-align: center; border: 1px solid #333; }
-        .gallery-card img { width: 100%; height: 130px; object-fit: cover; border-radius: 12px; }
-        .btn-dl { background: #28a745; color: white; text-decoration: none; display: inline-block; padding: 6px 12px; margin-top: 8px; border-radius: 10px; font-size: 12px; font-weight: bold; }
-        .upload-box { background: var(--card-bg); padding: 15px; border-radius: 18px; text-align: center; margin-bottom: 12px; border: 1px dashed var(--main-yellow); }
-        .cam-prompt-label { text-align: center; font-weight: bold; color: var(--main-yellow); margin-top: 10px; margin-bottom: 6px; font-size: 14px; }
-        #chatImagePreviewArea { display: none; background: #2a2a2a; border: 1.5px dashed var(--main-yellow); border-radius: 15px; padding: 10px; margin-bottom: 8px; text-align: center; }
-        #chatImgPreview { max-height: 120px; max-width: 90%; border-radius: 10px; margin-top: 6px; border: 1px solid var(--main-yellow); object-fit: contain; display: block; margin-left: auto; margin-right: auto; }
+        .input-area { display: flex; gap: 5px; background: rgba(30, 30, 30, 0.95); padding: 6px; border-radius: 16px; border: 1px solid #333; align-items: center; width: 100%; }
+        .input-area .btn-yellow, .input-area .btn-red { padding: 7px 9px; font-size: 11px; border-radius: 12px; }
+        input[type="text"] { flex: 1; padding: 9px; border-radius: 12px; border: none; background: #2a2a2a; color: white; outline: none; font-size: 13px; min-width: 0; }
+        video, canvas { width: 100%; max-height: 52dvh; object-fit: cover; border-radius: 18px; background: #000; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+        .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .gallery-card { background: var(--card-bg); padding: 8px; border-radius: 16px; text-align: center; border: 1px solid #333; }
+        .gallery-card img { width: 100%; height: 120px; object-fit: cover; border-radius: 10px; }
+        .btn-dl { background: #28a745; color: white; text-decoration: none; display: inline-block; padding: 5px 10px; margin-top: 6px; border-radius: 9px; font-size: 11px; font-weight: bold; }
+        .upload-box { background: var(--card-bg); padding: 12px; border-radius: 16px; text-align: center; margin-bottom: 10px; border: 1px dashed var(--main-yellow); }
+        .cam-prompt-label { text-align: center; font-weight: bold; color: var(--main-yellow); margin-top: 8px; margin-bottom: 6px; font-size: 13px; }
+        #chatImagePreviewArea { display: none; background: #2a2a2a; border: 1.5px dashed var(--main-yellow); border-radius: 14px; padding: 8px; margin-bottom: 8px; text-align: center; }
+        #chatImgPreview { max-height: 110px; max-width: 90%; border-radius: 10px; margin-top: 6px; border: 1px solid var(--main-yellow); object-fit: contain; display: block; margin-left: auto; margin-right: auto; }
 
         @media (orientation: landscape) and (max-height: 540px) {
-            body { padding: 8px 14px; }
-            .top-bar { margin-bottom: 6px; }
-            .status-badge { padding: 7px; margin-bottom: 6px; }
-            .nav-tabs { margin-bottom: 6px; }
-            .controls, .chat-title-bar { margin-bottom: 6px; }
-            #chatbox { height: 34dvh; min-height: 110px; padding: 10px 12px; margin-bottom: 6px; }
-            #runnerPreviewFrame { height: 190px; }
+            body { padding: 6px 12px; }
+            .top-bar { margin-bottom: 5px; }
+            .status-badge { padding: 5px; margin-bottom: 5px; }
+            .url-bar-box { padding: 5px; margin-bottom: 5px; }
+            .nav-tabs { margin-bottom: 5px; }
+            .controls, .chat-title-bar { margin-bottom: 5px; }
+            #chatbox { height: 32dvh; min-height: 100px; padding: 8px 10px; margin-bottom: 5px; }
+            #runnerPreviewFrame { height: 180px; }
         }
 
         @media (min-width: 720px) {
-            body { width: 100%; max-width: 100%; margin: 0 auto; padding: 14px 20px; }
+            body { width: 100%; max-width: 100%; margin: 0 auto; padding: 12px 18px; }
             .gallery-grid, .video-catalog-grid { grid-template-columns: repeat(4, 1fr); }
         }
 
@@ -637,7 +640,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             width: 100vw;
             max-width: 100vw;
             min-height: 100dvh;
-            padding: 12px 18px;
+            padding: 10px 16px;
         }
 
         #chatsDrawerModal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: rgba(0,0,0,0.78); z-index: 20000; justify-content: flex-end; }
@@ -651,19 +654,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         #introRobotWrapper { position: relative; transform: translateY(-130px); transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); }
 
-        #miniRobotContainer { position: fixed; bottom: 18px; left: 14px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 200px; cursor: grab; user-select: none; touch-action: none; transition: left 0.1s linear, top 0.1s linear; }
-        .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 5px; }
-        .led-robot-head { width: 56px; height: 46px; background: #111; border: 2.5px solid var(--current-led, var(--led-color)); border-radius: 12px; box-shadow: 0 0 15px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; transition: all 0.4s ease; }
-        .led-eyes { display: flex; gap: 11px; margin-bottom: 4px; }
-        .led-eye { width: 8px; height: 8px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); }
-        .led-mouth { width: 18px; height: 3px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); }
-        .robot-torso { width: 42px; height: 36px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 8px; margin-top: 2px; position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: left 0.1s linear, top 0.1s linear; }
+        .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 4px; }
+        .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; transition: all 0.4s ease; }
+        .led-eyes { display: flex; gap: 9px; margin-bottom: 3px; }
+        .led-eye { width: 7px; height: 7px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
+        .led-mouth { width: 15px; height: 2.5px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
+        .robot-torso { width: 36px; height: 30px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 7px; margin-top: 2px; position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
         #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-index: 5; }
         #robotHeldPhoto img { width: 100%; height: 100%; object-fit: cover; }
-        .robot-heart { width: 9px; height: 9px; background: var(--current-led, var(--led-color)); border-radius: 50%; box-shadow: 0 0 8px var(--current-led, var(--led-color)); z-index: 6; }
-        .robot-arm { width: 7px; height: 24px; background: var(--current-led, var(--led-color)); border-radius: 4px; position: absolute; top: 50px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); transform-origin: top center; }
-        .robot-arm.left { left: -9px; transform: rotate(15deg); }
-        .robot-arm.right { right: -9px; transform: rotate(-15deg); }
+        .robot-heart { width: 8px; height: 8px; background: var(--current-led, var(--led-color)); border-radius: 50%; box-shadow: 0 0 7px var(--current-led, var(--led-color)); z-index: 6; }
+        .robot-arm { width: 6px; height: 20px; background: var(--current-led, var(--led-color)); border-radius: 4px; position: absolute; top: 44px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transform-origin: top center; }
+        .robot-arm.left { left: -8px; transform: rotate(15deg); }
+        .robot-arm.right { right: -8px; transform: rotate(-15deg); }
         .idle-anim .robot-arm.left { animation: idleArmLeft 1.2s infinite alternate ease-in-out; }
         .idle-anim .robot-arm.right { animation: idleArmRight 1.2s infinite alternate ease-in-out; }
         .idle-anim .robot-leg.left { animation: idleLegLeft 1.2s infinite alternate ease-in-out; }
@@ -686,12 +689,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         @keyframes waveRight { 0% { transform: rotate(-15deg); } 100% { transform: rotate(30deg); } }
         .thinking .led-robot-head { transform: translateY(3px) rotate(8deg); }
         .pressing .robot-arm.right { transform: rotate(-115deg) scaleY(1.3) !important; animation: none !important; }
-        .robot-legs { display: flex; gap: 10px; margin-top: 1px; }
-        .robot-leg { width: 7px; height: 22px; background: var(--current-led, var(--led-color)); border-radius: 4px; box-shadow: 0 0 6px var(--current-led, var(--led-color)); transform-origin: top center; }
-        .robot-speech-bubble { background: rgba(18, 18, 18, 0.96); color: var(--current-led, var(--led-color)); border: 1.5px solid var(--current-led, var(--led-color)); padding: 8px 11px; border-radius: 14px; font-size: 12px; margin-bottom: 8px; width: 100%; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.8); font-weight: 700; white-space: pre-wrap; word-break: normal; overflow-wrap: break-word; word-spacing: 2px; letter-spacing: 0.15px; line-height: 1.35; }
-        .robot-actions { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; justify-content: center; width: 100%; }
-        .btn-robot-action { background: var(--led-color); color: #000; border: none; padding: 5px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; cursor: pointer; }
-        .btn-robot-close { background: #d9534f; color: #fff; border: none; padding: 5px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; cursor: pointer; }
+        .robot-legs { display: flex; gap: 8px; margin-top: 1px; }
+        .robot-leg { width: 6px; height: 18px; background: var(--current-led, var(--led-color)); border-radius: 4px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transform-origin: top center; }
+        .robot-speech-bubble { background: rgba(18, 18, 18, 0.96); color: var(--current-led, var(--led-color)); border: 1.5px solid var(--current-led, var(--led-color)); padding: 6px 8px; border-radius: 12px; font-size: 11px; margin-bottom: 6px; width: 100%; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.8); font-weight: 700; white-space: pre-wrap; word-break: normal; overflow-wrap: break-word; line-height: 1.3; }
+        .robot-actions { display: flex; gap: 3px; margin-top: 4px; flex-wrap: wrap; justify-content: center; width: 100%; }
+        .btn-robot-action { background: var(--led-color); color: #000; border: none; padding: 4px 6px; border-radius: 9px; font-size: 9px; font-weight: bold; cursor: pointer; }
+        .btn-robot-close { background: #d9534f; color: #fff; border: none; padding: 4px 6px; border-radius: 9px; font-size: 9px; font-weight: bold; cursor: pointer; }
         .intro-row { display: flex; align-items: center; gap: 15px; margin-top: 15px; flex-wrap: wrap; justify-content: center; }
         #introStartBtn { opacity: 1; transform: scale(1); transition: all 0.3s ease; background: var(--main-yellow); color: black; border: none; padding: 12px 22px; border-radius: 20px; font-weight: 900; font-size: 14px; box-shadow: 0 0 20px var(--main-yellow); cursor: pointer; }
         #introStartBtn.pressed { transform: scale(0.92); background: #28a745; box-shadow: 0 0 30px #28a745; color: white; }
@@ -724,8 +727,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="top-bar">
         <div class="header">🦁 MUHAMMED ALİ AI 🦁</div>
         <div class="top-actions">
-            <button class="btn-corner-chat" id="fullscreenBtn" onclick="toggleFullscreenMode()" title="Tam Ekran Aç/Kapat">⛶ Tam Ekran</button>
-            <button class="btn-corner-chat" onclick="openChatsDrawer()">💬 Sohbetler</button>
+            <button class="btn-corner-chat" id="fullscreenBtn" onclick="toggleFullscreenMode()" title="Tam Ekran Aç/Kapat">⛶ Tam</button>
+            <button class="btn-corner-chat" onclick="openChatsDrawer()">💬 Sohbet</button>
         </div>
     </div>
 
@@ -733,19 +736,22 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <div class="url-bar-box">
         <div class="url-bar-row">
-            <input type="text" id="urlInput" placeholder="URL veya 'youtube' yaz (örn: youtube veya https://...)" onkeydown="if(event.key==='Enter') openTargetUrl()">
-            <button class="btn-yellow" onclick="openTargetUrl()">🌐 URL'yi Aç</button>
+            <input type="text" id="urlInput" placeholder="URL veya 'youtube' yaz..." onkeydown="if(event.key==='Enter') openTargetUrl()">
+            <button class="btn-yellow" onclick="openTargetUrl()">🌐 Aç</button>
             <button class="btn-red" id="closeUrlBtn" style="display:none;" onclick="closeTargetUrl()">✕</button>
         </div>
         <div class="url-viewer-panel" id="urlViewerPanel">
             <div class="url-viewer-top">
                 <span id="urlActiveLabel" style="color:var(--main-yellow); font-weight:bold; word-break:break-all;"></span>
-                <a id="urlExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-audio">↗ Yeni Sekmede Aç</a>
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                    <a id="urlSameTabLink" href="#" class="btn-audio">Aynı Sekme</a>
+                    <a id="urlExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn-audio">↗ Yeni Sekme</a>
+                </div>
             </div>
             <iframe id="urlTargetFrame" class="url-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
             <div class="url-fallback-note">
-                <span>Site sayfa içinde açılmıyorsa (X-Frame / CSP engeli) yeni sekmede açabilirsin.</span>
-                <a id="urlFallbackBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-yellow" style="padding:6px 10px; font-size:12px;">Yeni Sekmede Aç</a>
+                <span>Site sayfa içinde açılmazsa doğrudan açabilirsin.</span>
+                <a id="urlFallbackBtn" href="#" class="btn-yellow" style="padding:4px 8px; font-size:11px;">Sayfaya Git</a>
             </div>
         </div>
     </div>
@@ -755,7 +761,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <button class="tab-btn" onclick="openTab('videoTab', this)">🎬 Video</button>
         <button class="tab-btn" onclick="openTab('camTab', this)">Kamera</button>
         <button class="tab-btn" onclick="openTab('galleryTab', this)">Galeri</button>
-        <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()" title="Robotu Çağır / Konuş">🤖 Robot</button>
+        <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()" title="Robotu Çağır / Konuş">🤖 Bot</button>
     </div>
 
     <div id="chatTab" class="tab-content active">
@@ -763,28 +769,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <select id="chatSelect" onchange="loadChat(this.value)">
                 <option value="">Sohbet Seç...</option>
             </select>
-            <button class="btn-rename" onclick="renameCurrentChat()">✏️ Ad Ver</button>
+            <button class="btn-rename" onclick="renameCurrentChat()">✏️ Ad</button>
         </div>
 
         <div class="chat-title-bar">
             <span id="currentChatTitleLabel">Sohbet: Yeni Sohbet</span>
-            <span id="savedImgCountLabel" style="font-size:11px; color:#aaa;">📷 0 kayıtlı görsel</span>
+            <span id="savedImgCountLabel" style="font-size:11px; color:#aaa;">📷 0 görsel</span>
         </div>
 
         <div id="chatbox"></div>
 
         <div id="chatImagePreviewArea">
-            <div style="font-size: 13px; font-weight: bold; color: var(--main-yellow);">Fotoğraf hakkında bir şey bahsetmek ister misiniz?</div>
+            <div style="font-size: 12px; font-weight: bold; color: var(--main-yellow);">Fotoğraf hakkında bir şey bahsetmek ister misiniz?</div>
             <img id="chatImgPreview" src="" alt="Önizleme">
             <div style="margin-top: 6px; display: flex; gap: 6px; justify-content: center;">
-                <button class="btn-yellow" style="background:#28a745; color:white; font-size: 12px; padding: 6px 10px;" onclick="sendMsg(true)">⚡ Direkt Gönder</button>
-                <button class="btn-red" style="font-size: 12px; padding: 6px 10px;" onclick="clearChatImage()">❌ Kaldır</button>
+                <button class="btn-yellow" style="background:#28a745; color:white; font-size: 11px; padding: 5px 9px;" onclick="sendMsg(true)">⚡ Gönder</button>
+                <button class="btn-red" style="font-size: 11px; padding: 5px 9px;" onclick="clearChatImage()">❌ Kaldır</button>
             </div>
         </div>
 
         <div class="input-area">
             <input type="file" id="chatFileInput" accept="image/*" style="display:none;" onchange="handleChatImageSelect(event)">
-            <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Fotoğraf Yükle">📷 Galeri</button>
+            <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Fotoğraf Yükle">📷</button>
             <input type="text" id="userInput" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMsg(false); }">
             <button class="btn-yellow" onclick="startVoice('userInput')">🎙️</button>
             <button class="btn-yellow" onclick="sendMsg(false)">Gönder</button>
@@ -793,9 +799,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <div id="videoTab" class="tab-content">
         <div class="video-player-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-                <strong id="videoPlayerTitle" style="color:var(--main-yellow); font-size:14px;">🎬 Video / Film Oynatıcı</strong>
-                <a id="videoPlayerExternal" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="btn-audio">↗ YouTube / Dış Bağlantı</a>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+                <strong id="videoPlayerTitle" style="color:var(--main-yellow); font-size:13px;">🎬 Video / Film Oynatıcı</strong>
+                <a id="videoPlayerExternal" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="btn-audio">↗ YouTube</a>
             </div>
             <div id="videoPlayerStage">
                 <video id="mp4VideoPlayer" controls playsinline></video>
@@ -808,19 +814,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div id="camTab" class="tab-content">
         <video id="webcam" autoplay playsinline></video>
         <canvas id="camCanvas" style="display:none;"></canvas>
-        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-            <button class="btn-yellow" style="flex:1;" onclick="startCam()">Kamerayı Başlat</button>
-            <button class="btn-yellow" style="flex:1;" onclick="switchCam()">Kamera Çevir</button>
-            <button class="btn-red" style="flex:1;" onclick="stopCam()">Kamerayı Kapat</button>
+        <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+            <button class="btn-yellow" style="flex:1;" onclick="startCam()">Aç</button>
+            <button class="btn-yellow" style="flex:1;" onclick="switchCam()">Çevir</button>
+            <button class="btn-red" style="flex:1;" onclick="stopCam()">Kapat</button>
         </div>
         <div class="cam-prompt-label">Fotoğraf hakkında bir şey sormak istiyor musunuz?</div>
         <div class="input-area" style="flex-wrap:wrap;">
             <input type="text" id="camInput" placeholder="Soru yazın..." onkeydown="if(event.key==='Enter') sendCamMsg(false)">
-            <button class="btn-yellow" onclick="startVoiceAndSendCam()" title="Sesli Soru Sor ve Gönder">🎙️ Sesli Soru Sor</button>
+            <button class="btn-yellow" onclick="startVoiceAndSendCam()" title="Sesli Soru Sor ve Gönder">🎙️ Sesli</button>
             <button class="btn-yellow" onclick="sendCamMsg(false)">Gönder</button>
-            <button class="btn-yellow" style="background:#28a745; color:white;" onclick="sendCamMsg(true)" title="Metinsiz Direkt Görsel Gönder">⚡ Direkt Gönder</button>
+            <button class="btn-yellow" style="background:#28a745; color:white;" onclick="sendCamMsg(true)" title="Metinsiz Direkt Görsel Gönder">⚡ Direkt</button>
         </div>
-        <div id="camChatBox" style="margin-top:12px; background:var(--card-bg); padding:12px; border-radius:18px; border:1px solid #333;">
+        <div id="camChatBox" style="margin-top:10px; background:var(--card-bg); padding:10px; border-radius:16px; border:1px solid #333;">
             <div id="camStatus">Asistan Yanıtı: Kamera bekleniyor Reis.</div>
             <div class="audio-controls" id="camAudioControls" style="display:none;">
                 <button class="btn-audio" onclick="speakTextById('camStatus')">🔊 Oku</button>
@@ -885,8 +891,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <div class="robot-legs"><div class="robot-leg left"></div><div class="robot-leg right"></div></div>
         </div>
         <div class="robot-actions">
-            <button class="btn-robot-action" onclick="openRobotModal()">🤖 Soru / Fotoğraf</button>
-            <button class="btn-robot-close" onclick="toggleMiniRobot()">❌ Kapat</button>
+            <button class="btn-robot-action" onclick="openRobotModal()">🤖 Soru</button>
+            <button class="btn-robot-close" onclick="toggleMiniRobot()">✕</button>
         </div>
     </div>
 
@@ -1021,18 +1027,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 return;
             }
             if (parsed.isYouTubeHome) {
-                window.open(parsed.externalUrl, "_blank", "noopener,noreferrer");
+                window.location.href = parsed.externalUrl;
+                return;
             }
             const panel = document.getElementById("urlViewerPanel");
             const closeBtn = document.getElementById("closeUrlBtn");
             const lbl = document.getElementById("urlActiveLabel");
-            const ext1 = document.getElementById("urlExternalLink");
-            const ext2 = document.getElementById("urlFallbackBtn");
+            const sameLink = document.getElementById("urlSameTabLink");
+            const extLink = document.getElementById("urlExternalLink");
+            const fbBtn = document.getElementById("urlFallbackBtn");
             const frame = document.getElementById("urlTargetFrame");
 
             if (lbl) lbl.innerText = parsed.externalUrl;
-            if (ext1) ext1.href = parsed.externalUrl;
-            if (ext2) ext2.href = parsed.externalUrl;
+            if (sameLink) sameLink.href = parsed.externalUrl;
+            if (extLink) extLink.href = parsed.externalUrl;
+            if (fbBtn) fbBtn.href = parsed.externalUrl;
             if (frame) frame.src = parsed.embedUrl;
             if (panel) panel.style.display = "block";
             if (closeBtn) closeBtn.style.display = "inline-block";
@@ -1083,7 +1092,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                         <div class="video-item-title">${escapeHtml(v.title)}</div>
                         <div class="video-item-sub">${escapeHtml(v.category)}</div>
                     </div>
-                    <button type="button" class="btn-yellow" style="padding:7px 10px; font-size:12px;" onclick="playVideoItem(${idx})">▶ Oynat</button>
+                    <button type="button" class="btn-yellow" style="padding:5px 8px; font-size:11px;" onclick="playVideoItem(${idx})">▶ Oynat</button>
                 `;
                 grid.appendChild(card);
             });
@@ -1102,7 +1111,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function updateFullscreenButtonLabel() {
             const btn = document.getElementById("fullscreenBtn");
             if (!btn) return;
-            btn.innerText = isFullscreenActive() ? "🗗 Küçült" : "⛶ Tam Ekran";
+            btn.innerText = isFullscreenActive() ? "🗗 Küçült" : "⛶ Tam";
         }
 
         function toggleFullscreenMode() {
@@ -1459,8 +1468,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         let typingInterval = null;
         let selectedChatBase64Image = null;
         let selectedRobotBase64Image = null;
-        let robotPosX = 14;
-        let robotPosY = Math.max(80, window.innerHeight - 210);
+        let robotPosX = 12;
+        let robotPosY = Math.max(80, window.innerHeight - 190);
         let walkDirection = 1;
         let walkTimer = null;
         let matrixInterval = null;
@@ -1469,8 +1478,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function clampRobotToViewport() {
             const robotElem = document.getElementById("miniRobotContainer");
             if (!robotElem || robotElem.style.display === "none") return;
-            const rw = robotElem.offsetWidth || 200;
-            const rh = robotElem.offsetHeight || 175;
+            const rw = robotElem.offsetWidth || 170;
+            const rh = robotElem.offsetHeight || 155;
             const maxX = Math.max(8, window.innerWidth - rw - 8);
             const maxY = Math.max(60, window.innerHeight - rh - 8);
             robotPosX = Math.max(8, Math.min(robotPosX, maxX));
@@ -1496,7 +1505,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (!shortcutBtn) return;
             if (isRobotActive) {
                 shortcutBtn.classList.remove("off");
-                shortcutBtn.innerText = "🤖 Robot";
+                shortcutBtn.innerText = "🤖 Bot";
             } else {
                 shortcutBtn.classList.add("off");
                 shortcutBtn.innerText = "🤖 Aç";
@@ -1590,7 +1599,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         function updateChatHeaderUI() {
             document.getElementById("currentChatTitleLabel").innerText = "Sohbet: " + currentChatTitle;
-            document.getElementById("savedImgCountLabel").innerText = "📷 " + savedImages.length + " kayıtlı görsel";
+            document.getElementById("savedImgCountLabel").innerText = "📷 " + savedImages.length + " görsel";
             ensureChatInputReady(false);
         }
 
@@ -1713,8 +1722,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             let robotElem = document.getElementById("miniRobotContainer");
             if (robotElem && isRobotActive) {
                 robotElem.style.display = "flex";
-                robotPosY = Math.max(80, window.innerHeight - 210);
-                robotPosX = 14;
+                robotPosY = Math.max(80, window.innerHeight - 190);
+                robotPosX = 12;
                 clampRobotToViewport();
                 startRobotRoaming();
             }
