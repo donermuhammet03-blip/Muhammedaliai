@@ -84,7 +84,40 @@ def _get_user_uploads_dir(uid=None):
   return user_dir
 
 
-def get_system_persona(coding_mode=False):
+def _get_user_knowledge_path(uid=None):
+  target_uid = _clean_uid(uid) or _get_uid()
+  user_dir = os.path.join(CHATS_ROOT, target_uid)
+  os.makedirs(user_dir, exist_ok=True)
+  return os.path.join(user_dir, "custom_knowledge.json")
+
+
+def load_custom_knowledge(uid=None):
+  path = _get_user_knowledge_path(uid)
+  if not os.path.exists(path):
+    return []
+  try:
+    with open(path, "r", encoding="utf-8") as f:
+      data = json.load(f)
+    if isinstance(data, list):
+      return [str(x).strip() for x in data if str(x).strip()]
+  except Exception:
+    pass
+  return []
+
+
+def save_custom_knowledge(items, uid=None):
+  path = _get_user_knowledge_path(uid)
+  cleaned = []
+  for item in items or []:
+    t = str(item).strip()
+    if t:
+      cleaned.append(t[:400])
+  with open(path, "w", encoding="utf-8") as f:
+    json.dump(cleaned[-50:], f, ensure_ascii=False, indent=2)
+  return cleaned[-50:]
+
+
+def get_system_persona(coding_mode=False, custom_knowledge=None):
   now_str = datetime.now().strftime("%d.%m.%Y saat %H:%M")
   base_rules = (
       f"Sen Muhammet Ali'nin en yakın mahalle kankası ve dostusun. Tarih:"
@@ -103,7 +136,7 @@ def get_system_persona(coding_mode=False):
       " kullan."
   )
   if coding_mode:
-    return (
+    persona = (
         base_rules
         + " Şu an ÜSTÜN KODLAMA MODUNDASIN: Oyuncu kontrollü (WASD / yön"
         " tuşları + mobil dokunmatik butonlar), kovalamaca/etkileşim"
@@ -118,15 +151,28 @@ def get_system_persona(coding_mode=False):
         " TAM KODU ```html ... ``` bloğu içinde ver. Kodu kesinlikle yarım"
         " bırakma veya kesme."
     )
-  return (
-      base_rules
-      + " Kullanıcı fotoğraf gönderdiyse fotoğrafı çok dikkatli incele ve ne"
-      " olduğunu kanka tarzında anlat. Kullanıcının kısa veya bağlama bağlı"
-      " mesajlarını önceki mesajlarla birleştirip tam anlayarak cevapla."
-      " Kod istenirse veya hata düzeltmesi sorulursa doğrudan düzeltilmiş"
-      " tam kodu ```html ... ``` veya ``` dil ... ``` bloğunda ver."
-      " Cevapların kısa, net ve doğal olsun."
-  )
+  else:
+    persona = (
+        base_rules
+        + " Kullanıcı fotoğraf gönderdiyse fotoğrafı çok dikkatli incele ve ne"
+        " olduğunu kanka tarzında anlat. Kullanıcının kısa veya bağlama bağlı"
+        " mesajlarını önceki mesajlarla birleştirip tam anlayarak cevapla."
+        " Kod istenirse veya hata düzeltmesi sorulursa doğrudan düzeltilmiş"
+        " tam kodu ```html ... ``` veya ``` dil ... ``` bloğunda ver."
+        " Cevapların kısa, net ve doğal olsun."
+    )
+
+  if custom_knowledge:
+    formatted_items = "\n".join(
+        f"- {item}" for item in custom_knowledge[-25:]
+    )
+    persona += (
+        "\n\nMuhammet Ali'nin sana özel eklediği kalıcı bilgiler ve kurallar"
+        " (bunları her zaman hatırla ve uygula):\n"
+        + formatted_items
+    )
+
+  return persona
 
 
 def get_active_groq_models():
@@ -244,7 +290,10 @@ def ask_ai_engine(
   if user_id not in user_sessions:
     user_sessions[user_id] = []
 
-  persona = get_system_persona(coding_mode=coding_mode)
+  custom_knowledge = load_custom_knowledge(user_id)
+  persona = get_system_persona(
+      coding_mode=coding_mode, custom_knowledge=custom_knowledge
+  )
   history_list = user_sessions[user_id]
   messages = [{"role": "system", "content": persona}]
 
@@ -679,6 +728,94 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode .chat-list-item.active-chat { border-color: #00ff66; background: #0d2b16; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
 
+        .knowledge-box {
+            background: #141414;
+            border: 1px solid rgba(0, 255, 102, 0.45);
+            border-radius: 14px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        body.coding-mode .knowledge-box {
+            background: #091c10;
+            border-color: #00ff66;
+        }
+        .knowledge-input {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 255, 102, 0.45);
+            background: #1f1f1f;
+            color: #fff;
+            font-size: 12px;
+            outline: none;
+        }
+        body.coding-mode .knowledge-input {
+            background: #0d2415;
+            color: #9effc4;
+            border-color: #00ff66;
+        }
+        .knowledge-btn-row {
+            display: flex;
+            gap: 6px;
+            align-items: stretch;
+        }
+        .btn-add-knowledge {
+            flex: 1;
+            background: #00e65c;
+            color: #041309;
+            border: 1px solid #00ff66;
+            border-radius: 11px;
+            padding: 8px 10px;
+            font-size: 11px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 255, 102, 0.28);
+            text-align: center;
+        }
+        .btn-add-knowledge:hover {
+            background: #00ff66;
+        }
+        .btn-remove-knowledge {
+            background: #133821;
+            color: #7dffb3;
+            border: 1px solid #00ff66;
+            border-radius: 11px;
+            padding: 8px 10px;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-remove-knowledge:hover {
+            background: #1d5230;
+            color: #fff;
+        }
+        .knowledge-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-height: 110px;
+            overflow-y: auto;
+            font-size: 11px;
+            color: #9effc4;
+        }
+        .knowledge-chip {
+            background: rgba(0, 255, 102, 0.08);
+            border: 1px solid rgba(0, 255, 102, 0.28);
+            border-radius: 8px;
+            padding: 5px 8px;
+            text-align: left;
+            word-break: break-word;
+            cursor: pointer;
+        }
+        .knowledge-chip.selected-chip {
+            background: rgba(0, 255, 102, 0.22);
+            border-color: #00ff66;
+            font-weight: 700;
+        }
+
         #introOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: #000000; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 15px; overflow: hidden; }
         #introRobotWrapper { position: relative; transform: translateY(-130px); transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); }
@@ -866,6 +1003,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="btn-yellow" onclick="newChat(); closeChatsDrawer();">+ Yeni Sohbet Başlat</button>
             <button class="btn-yellow" id="codeModeBtn" style="background:#14281a; color:#00ff66; border:1.5px solid #00ff66;" onclick="toggleCodingMode()">💻 Kodlama Modu: Kapalı</button>
             <button class="btn-yellow" id="robotToggleBtn" style="background:#00ffcc; color:#000;" onclick="toggleMiniRobot()">🤖 LED Robot Aktif</button>
+
+            <div class="knowledge-box">
+                <input type="text" id="newKnowledgeInput" class="knowledge-input" placeholder="Yapay zekaya eklenecek bilgi veya kural yaz..." onkeydown="if(event.key==='Enter') { event.preventDefault(); addKnowledgeItem(); }">
+                <div class="knowledge-btn-row">
+                    <button type="button" class="btn-add-knowledge" onclick="addKnowledgeItem()">Yapay zekaya yeni şeyler ekle</button>
+                    <button type="button" class="btn-remove-knowledge" onclick="removeKnowledgeItem()">Kaldır</button>
+                </div>
+                <div id="knowledgeStatusMsg" style="font-size:11px; color:#7dffb3; min-height:14px;"></div>
+                <div id="knowledgeListBox" class="knowledge-list"></div>
+            </div>
+
             <div id="drawerChatsList" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
     </div>
@@ -944,6 +1092,145 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         const LOCAL_CHATS_STORE_KEY = "ma_ai_local_chats_v1_" + CLIENT_UID;
         const LOCAL_ACTIVE_CHAT_KEY = "ma_ai_active_chat_v1_" + CLIENT_UID;
+        const LOCAL_KNOWLEDGE_KEY = "ma_ai_custom_knowledge_v1_" + CLIENT_UID;
+
+        let customKnowledgeList = [];
+        let selectedKnowledgeIndex = -1;
+
+        function readLocalKnowledge() {
+            try {
+                const raw = localStorage.getItem(LOCAL_KNOWLEDGE_KEY);
+                const arr = raw ? JSON.parse(raw) : [];
+                return Array.isArray(arr) ? arr.filter(x => typeof x === "string" && x.trim()) : [];
+            } catch (_) {
+                return [];
+            }
+        }
+
+        function writeLocalKnowledge(arr) {
+            try {
+                localStorage.setItem(LOCAL_KNOWLEDGE_KEY, JSON.stringify(Array.isArray(arr) ? arr : []));
+            } catch (_) {}
+        }
+
+        function renderKnowledgeUI(statusText = "") {
+            const listBox = document.getElementById("knowledgeListBox");
+            const statusBox = document.getElementById("knowledgeStatusMsg");
+            if (statusBox && statusText !== undefined) {
+                statusBox.innerText = statusText;
+            }
+            if (!listBox) return;
+            listBox.innerHTML = "";
+            if (!customKnowledgeList.length) {
+                listBox.innerHTML = "<div style='color:#69c98d;'>Henüz eklenmiş özel bilgi yok Reis.</div>";
+                return;
+            }
+            customKnowledgeList.forEach((item, idx) => {
+                const div = document.createElement("div");
+                div.className = "knowledge-chip" + (idx === selectedKnowledgeIndex ? " selected-chip" : "");
+                div.innerText = "• " + item;
+                div.onclick = () => {
+                    selectedKnowledgeIndex = (selectedKnowledgeIndex === idx) ? -1 : idx;
+                    renderKnowledgeUI();
+                };
+                listBox.appendChild(div);
+            });
+        }
+
+        function loadKnowledgeList() {
+            customKnowledgeList = readLocalKnowledge();
+            if (selectedKnowledgeIndex >= customKnowledgeList.length) {
+                selectedKnowledgeIndex = -1;
+            }
+            renderKnowledgeUI();
+            apiFetch("/get_knowledge").then(r => r.json()).then(data => {
+                if (data && Array.isArray(data.items)) {
+                    customKnowledgeList = data.items;
+                    writeLocalKnowledge(customKnowledgeList);
+                    if (selectedKnowledgeIndex >= customKnowledgeList.length) {
+                        selectedKnowledgeIndex = -1;
+                    }
+                    renderKnowledgeUI();
+                }
+            }).catch(() => {});
+        }
+
+        function addKnowledgeItem() {
+            const inp = document.getElementById("newKnowledgeInput");
+            if (!inp) return;
+            const val = inp.value.trim();
+            if (!val) {
+                renderKnowledgeUI("Önce eklenecek bir şey yaz Reis.");
+                return;
+            }
+            customKnowledgeList.push(val);
+            selectedKnowledgeIndex = customKnowledgeList.length - 1;
+            writeLocalKnowledge(customKnowledgeList);
+            inp.value = "";
+            renderKnowledgeUI("Yapay zekaya eklendi Reis!");
+
+            apiFetch("/add_knowledge", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ text: val, client_uid: CLIENT_UID })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data && Array.isArray(data.items)) {
+                    customKnowledgeList = data.items;
+                    selectedKnowledgeIndex = customKnowledgeList.length - 1;
+                    writeLocalKnowledge(customKnowledgeList);
+                    renderKnowledgeUI("Yapay zekaya eklendi Reis!");
+                }
+            })
+            .catch(() => {});
+        }
+
+        function removeKnowledgeItem() {
+            const inp = document.getElementById("newKnowledgeInput");
+            const typedText = inp ? inp.value.trim() : "";
+
+            if (!customKnowledgeList.length) {
+                renderKnowledgeUI("Kaldırılacak bilgi yok Reis.");
+                return;
+            }
+
+            let targetIdx = -1;
+            if (selectedKnowledgeIndex >= 0 && selectedKnowledgeIndex < customKnowledgeList.length) {
+                targetIdx = selectedKnowledgeIndex;
+            } else if (typedText) {
+                targetIdx = customKnowledgeList.findIndex(x => x.toLowerCase().includes(typedText.toLowerCase()));
+            } else {
+                targetIdx = customKnowledgeList.length - 1;
+            }
+
+            if (targetIdx < 0) {
+                renderKnowledgeUI("Eşleşen bilgi bulunamadı Reis.");
+                return;
+            }
+
+            customKnowledgeList.splice(targetIdx, 1);
+            selectedKnowledgeIndex = -1;
+            writeLocalKnowledge(customKnowledgeList);
+            if (inp) inp.value = "";
+            renderKnowledgeUI("Bilgi kaldırıldı Reis!");
+
+            apiFetch("/remove_knowledge", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ index: targetIdx, text: typedText, client_uid: CLIENT_UID })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data && Array.isArray(data.items)) {
+                    customKnowledgeList = data.items;
+                    selectedKnowledgeIndex = -1;
+                    writeLocalKnowledge(customKnowledgeList);
+                    renderKnowledgeUI("Bilgi kaldırıldı Reis!");
+                }
+            })
+            .catch(() => {});
+        }
 
         function readLocalChatsMap() {
             try {
@@ -1462,6 +1749,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             syncRobotShortcutUI();
             updateFullscreenButtonLabel();
             syncViewportForKeyboard();
+            loadKnowledgeList();
             loadChatList(true);
             playIntroSequence();
         });
@@ -1571,6 +1859,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         function openChatsDrawer() {
+            loadKnowledgeList();
             loadChatList(false);
             renderDrawerChats();
             document.getElementById("chatsDrawerModal").style.display = "flex";
@@ -2364,6 +2653,49 @@ def home():
   return resp
 
 
+@app.route("/get_knowledge")
+def get_knowledge_route():
+  uid = _get_uid()
+  return jsonify({"items": load_custom_knowledge(uid)})
+
+
+@app.route("/add_knowledge", methods=["POST"])
+def add_knowledge_route():
+  uid = _get_uid()
+  req = request.json or {}
+  text_val = (req.get("text") or "").strip()
+  items = load_custom_knowledge(uid)
+  if text_val:
+    items.append(text_val[:400])
+    items = save_custom_knowledge(items, uid)
+  return jsonify({"success": True, "items": items})
+
+
+@app.route("/remove_knowledge", methods=["POST"])
+def remove_knowledge_route():
+  uid = _get_uid()
+  req = request.json or {}
+  items = load_custom_knowledge(uid)
+  idx = req.get("index")
+  text_val = (req.get("text") or "").strip().lower()
+
+  if isinstance(idx, int) and 0 <= idx < len(items):
+    items.pop(idx)
+  elif text_val:
+    matched = next(
+        (i for i, x in enumerate(items) if text_val in x.lower()), -1
+    )
+    if matched >= 0:
+      items.pop(matched)
+    elif items:
+      items.pop()
+  elif items:
+    items.pop()
+
+  items = save_custom_knowledge(items, uid)
+  return jsonify({"success": True, "items": items})
+
+
 @app.route("/get_chats")
 def get_chats():
   uid = _get_uid()
@@ -2374,6 +2706,8 @@ def get_chats():
   )
   result = []
   for fname in files:
+    if fname == "custom_knowledge.json":
+      continue
     rec = load_chat_record(fname, uid=uid)
     result.append({
         "file": fname,
