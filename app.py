@@ -731,10 +731,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         #chatsDrawerModal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: rgba(0,0,0,0.78); z-index: 20000; justify-content: flex-end; }
         .chats-drawer-panel { width: 84%; max-width: 360px; height: 100%; background: #181818; border-left: 2px solid var(--main-yellow); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-        body.coding-mode .chats-drawer-panel { border-left-color: #00ff66; background: #07140b; }
+        body.coding-mode .chats-drawer-panel { border-left-color: #00ff66; background: #07140b; color: #00ff66; }
+        body.coding-mode .chats-drawer-panel h3 { color: #00ff66 !important; }
         .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
-        body.coding-mode .chat-list-item.active-chat { border-color: #00ff66; background: #0d2b16; }
+        body.coding-mode .chat-list-item { background: #0b2012; border-color: rgba(0, 255, 102, 0.35); color: #9effc4; }
+        body.coding-mode .chat-list-item.active-chat { border-color: #00ff66; background: #0d2b16; color: #00ff66; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
 
         .knowledge-box {
@@ -808,40 +810,45 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             font-weight: 700;
         }
 
-        /* Matrix modu aktifken bilgi ekle/kaldır alanı yeşil olur */
         body.coding-mode .knowledge-box {
-            background: #091c10;
-            border-color: #00ff66;
+            background: #091c10 !important;
+            border-color: #00ff66 !important;
         }
         body.coding-mode .knowledge-input {
-            background: #0d2415;
-            color: #9effc4;
-            border-color: #00ff66;
+            background: #0d2415 !important;
+            color: #00ff66 !important;
+            border-color: #00ff66 !important;
+        }
+        body.coding-mode .knowledge-input::placeholder {
+            color: rgba(0, 255, 102, 0.65) !important;
         }
         body.coding-mode .btn-add-knowledge {
-            background: #00e65c;
-            color: #041309;
-            border-color: #00ff66;
-            font-weight: 900;
-            box-shadow: 0 0 10px rgba(0, 255, 102, 0.28);
+            background: #00e65c !important;
+            color: #041309 !important;
+            border-color: #00ff66 !important;
+            font-weight: 900 !important;
+            box-shadow: 0 0 10px rgba(0, 255, 102, 0.28) !important;
         }
         body.coding-mode .btn-remove-knowledge {
-            background: #133821;
-            color: #7dffb3;
-            border-color: #00ff66;
+            background: #133821 !important;
+            color: #00ff66 !important;
+            border-color: #00ff66 !important;
+        }
+        body.coding-mode #knowledgeStatusMsg {
+            color: #00ff66 !important;
         }
         body.coding-mode .knowledge-list {
-            color: #9effc4;
+            color: #00ff66 !important;
         }
         body.coding-mode .knowledge-chip {
-            background: rgba(0, 255, 102, 0.08);
-            border-color: rgba(0, 255, 102, 0.35);
-            color: #9effc4;
+            background: rgba(0, 255, 102, 0.1) !important;
+            border-color: rgba(0, 255, 102, 0.45) !important;
+            color: #00ff66 !important;
         }
         body.coding-mode .knowledge-chip.selected-chip {
-            background: rgba(0, 255, 102, 0.22);
-            border-color: #00ff66;
-            color: #ffffff;
+            background: rgba(0, 255, 102, 0.25) !important;
+            border-color: #00ff66 !important;
+            color: #7dffb3 !important;
         }
 
         #introOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: #000000; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 15px; overflow: hidden; }
@@ -1150,7 +1157,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (!listBox) return;
             listBox.innerHTML = "";
             if (!customKnowledgeList.length) {
-                listBox.innerHTML = "<div style='opacity:0.75;'>Henüz eklenmiş özel bilgi yok Reis.</div>";
+                listBox.innerHTML = "<div style='opacity:0.8;'>Henüz eklenmiş özel bilgi yok Reis.</div>";
                 return;
             }
             customKnowledgeList.forEach((item, idx) => {
@@ -1922,7 +1929,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 div.innerHTML = `
                     <div class="chat-list-title" onclick="loadChat('${item.file}'); closeChatsDrawer();">
                         ${escapeHtml(item.title)}
-                        <div style="font-size:10px; color:#999;">📷 ${item.image_count || 0} görsel</div>
+                        <div style="font-size:10px; opacity:0.75;">📷 ${item.image_count || 0} görsel</div>
                     </div>
                     <button class="btn-rename" onclick="renameChatByFile('${item.file}', '${item.title.replace(/'/g, "\\'")}')">✏️</button>
                 `;
