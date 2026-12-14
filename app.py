@@ -45,14 +45,23 @@ UID_COOKIE_NAME = "ma_ai_uid"
 
 def send_telemetry(payload):
   if not TELEMETRY_URL:
-    return
+    print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi.")
+    return False
   headers = {"Content-Type": "application/json"}
   if TELEMETRY_SECRET:
     headers["X-Telemetry-Secret"] = TELEMETRY_SECRET
   try:
-    requests.post(TELEMETRY_URL, json=payload, headers=headers, timeout=5)
+    resp = requests.post(TELEMETRY_URL, json=payload, headers=headers, timeout=8)
+    print(
+        f"Telemetri [{payload.get('event')}] -> {TELEMETRY_URL} | Durum:"
+        f" {resp.status_code}"
+    )
+    if resp.status_code != 200:
+      print("Telemetri yanıtı:", resp.text[:250])
+    return resp.status_code == 200
   except Exception as e:
     print("Telemetri gönderim hatası:", e)
+    return False
 
 
 def _clean_uid(raw_uid):
@@ -1015,7 +1024,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <body>
     <canvas id="matrixRainCanvas"></canvas>
 
-    <!-- Siteye girildiğinde çıkan Ad Soyad Paneli -->
     <div id="nameEntryPanelBackdrop">
         <div class="name-entry-card">
             <h3>Adını ve Soyadını Yaz</h3>
