@@ -167,8 +167,11 @@ def get_system_persona(coding_mode=False, custom_knowledge=None):
         f"- {item}" for item in custom_knowledge[-25:]
     )
     persona += (
-        "\n\nMuhammet Ali'nin sana özel eklediği kalıcı bilgiler ve kurallar"
-        " (bunları her zaman hatırla ve uygula):\n"
+        "\n\n[ZORUNLU ÖZEL TALİMATLAR & KALICI HAFIZA]\n"
+        "Muhammet Ali aşağıdaki kuralları ve bilgileri özellikle ekledi. Her"
+        " yanıtında bunları kesinlikle uygula (örneğin 'her zaman gül' gibi bir"
+        " kural varsa her cevabında neşeli, gülümseyen/kahkahalı ifadeler,"
+        " haha/hehe/😄/😂 gibi tonlar ve esprili neşe kullan):\n"
         + formatted_items
     )
 
@@ -410,6 +413,12 @@ def ask_ai_engine(
     engine_pool = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 
   text_p = prompt_text if prompt_text else "Naber Reis?"
+  if custom_knowledge:
+    text_p = (
+        f"{text_p}\n\n[Hatırlatma: Eklenen özel kurallara uy: "
+        + " | ".join(custom_knowledge[-10:])
+        + "]"
+    )
   messages.append({"role": "user", "content": text_p})
 
   for api_key in GROQ_API_KEYS:
@@ -422,7 +431,7 @@ def ask_ai_engine(
         payload = {
             "model": model_name,
             "messages": messages,
-            "temperature": 0.15 if coding_mode else 0.45,
+            "temperature": 0.15 if coding_mode else 0.55,
             "max_tokens": 4096 if coding_mode else 1500,
         }
         resp = requests.post(url, headers=headers, json=payload, timeout=25)
@@ -729,32 +738,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
 
         .knowledge-box {
-            background: #141414;
-            border: 1px solid rgba(0, 255, 102, 0.45);
+            background: #1b1b1b;
+            border: 1px solid #3d3d3d;
             border-radius: 14px;
             padding: 10px;
             display: flex;
             flex-direction: column;
             gap: 7px;
         }
-        body.coding-mode .knowledge-box {
-            background: #091c10;
-            border-color: #00ff66;
-        }
         .knowledge-input {
             width: 100%;
             padding: 8px 10px;
             border-radius: 10px;
-            border: 1px solid rgba(0, 255, 102, 0.45);
-            background: #1f1f1f;
+            border: 1px solid #444;
+            background: #252525;
             color: #fff;
             font-size: 12px;
             outline: none;
-        }
-        body.coding-mode .knowledge-input {
-            background: #0d2415;
-            color: #9effc4;
-            border-color: #00ff66;
         }
         .knowledge-btn-row {
             display: flex;
@@ -763,34 +763,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         .btn-add-knowledge {
             flex: 1;
-            background: #00e65c;
-            color: #041309;
-            border: 1px solid #00ff66;
+            background: #2b2b2b;
+            color: #f1f1f1;
+            border: 1px solid #555;
             border-radius: 11px;
             padding: 8px 10px;
             font-size: 11px;
-            font-weight: 900;
+            font-weight: 800;
             cursor: pointer;
-            box-shadow: 0 0 10px rgba(0, 255, 102, 0.28);
             text-align: center;
         }
-        .btn-add-knowledge:hover {
-            background: #00ff66;
-        }
         .btn-remove-knowledge {
-            background: #133821;
-            color: #7dffb3;
-            border: 1px solid #00ff66;
+            background: #242424;
+            color: #ddd;
+            border: 1px solid #555;
             border-radius: 11px;
             padding: 8px 10px;
             font-size: 11px;
             font-weight: 800;
             cursor: pointer;
             white-space: nowrap;
-        }
-        .btn-remove-knowledge:hover {
-            background: #1d5230;
-            color: #fff;
         }
         .knowledge-list {
             display: flex;
@@ -799,11 +791,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             max-height: 110px;
             overflow-y: auto;
             font-size: 11px;
-            color: #9effc4;
+            color: #ccc;
         }
         .knowledge-chip {
-            background: rgba(0, 255, 102, 0.08);
-            border: 1px solid rgba(0, 255, 102, 0.28);
+            background: #242424;
+            border: 1px solid #3c3c3c;
             border-radius: 8px;
             padding: 5px 8px;
             text-align: left;
@@ -811,9 +803,45 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             cursor: pointer;
         }
         .knowledge-chip.selected-chip {
+            background: #333;
+            border-color: var(--main-yellow);
+            font-weight: 700;
+        }
+
+        /* Matrix modu aktifken bilgi ekle/kaldır alanı yeşil olur */
+        body.coding-mode .knowledge-box {
+            background: #091c10;
+            border-color: #00ff66;
+        }
+        body.coding-mode .knowledge-input {
+            background: #0d2415;
+            color: #9effc4;
+            border-color: #00ff66;
+        }
+        body.coding-mode .btn-add-knowledge {
+            background: #00e65c;
+            color: #041309;
+            border-color: #00ff66;
+            font-weight: 900;
+            box-shadow: 0 0 10px rgba(0, 255, 102, 0.28);
+        }
+        body.coding-mode .btn-remove-knowledge {
+            background: #133821;
+            color: #7dffb3;
+            border-color: #00ff66;
+        }
+        body.coding-mode .knowledge-list {
+            color: #9effc4;
+        }
+        body.coding-mode .knowledge-chip {
+            background: rgba(0, 255, 102, 0.08);
+            border-color: rgba(0, 255, 102, 0.35);
+            color: #9effc4;
+        }
+        body.coding-mode .knowledge-chip.selected-chip {
             background: rgba(0, 255, 102, 0.22);
             border-color: #00ff66;
-            font-weight: 700;
+            color: #ffffff;
         }
 
         #introOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: #000000; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 15px; overflow: hidden; }
@@ -1010,7 +1038,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     <button type="button" class="btn-add-knowledge" onclick="addKnowledgeItem()">Yapay zekaya yeni şeyler ekle</button>
                     <button type="button" class="btn-remove-knowledge" onclick="removeKnowledgeItem()">Kaldır</button>
                 </div>
-                <div id="knowledgeStatusMsg" style="font-size:11px; color:#7dffb3; min-height:14px;"></div>
+                <div id="knowledgeStatusMsg" style="font-size:11px; min-height:14px;"></div>
                 <div id="knowledgeListBox" class="knowledge-list"></div>
             </div>
 
@@ -1122,7 +1150,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (!listBox) return;
             listBox.innerHTML = "";
             if (!customKnowledgeList.length) {
-                listBox.innerHTML = "<div style='color:#69c98d;'>Henüz eklenmiş özel bilgi yok Reis.</div>";
+                listBox.innerHTML = "<div style='opacity:0.75;'>Henüz eklenmiş özel bilgi yok Reis.</div>";
                 return;
             }
             customKnowledgeList.forEach((item, idx) => {
@@ -1145,8 +1173,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             renderKnowledgeUI();
             apiFetch("/get_knowledge").then(r => r.json()).then(data => {
                 if (data && Array.isArray(data.items)) {
-                    customKnowledgeList = data.items;
-                    writeLocalKnowledge(customKnowledgeList);
+                    if (data.items.length > 0) {
+                        customKnowledgeList = data.items;
+                        writeLocalKnowledge(customKnowledgeList);
+                    } else if (customKnowledgeList.length > 0) {
+                        customKnowledgeList.forEach(txt => {
+                            apiFetch("/add_knowledge", {
+                                method: "POST",
+                                headers: {"Content-Type": "application/json"},
+                                body: JSON.stringify({ text: txt, client_uid: CLIENT_UID })
+                            }).catch(() => {});
+                        });
+                    }
                     if (selectedKnowledgeIndex >= customKnowledgeList.length) {
                         selectedKnowledgeIndex = -1;
                     }
@@ -1176,7 +1214,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             })
             .then(r => r.json())
             .then(data => {
-                if (data && Array.isArray(data.items)) {
+                if (data && Array.isArray(data.items) && data.items.length > 0) {
                     customKnowledgeList = data.items;
                     selectedKnowledgeIndex = customKnowledgeList.length - 1;
                     writeLocalKnowledge(customKnowledgeList);
