@@ -24,11 +24,8 @@ GROQ_API_KEYS = [
     ("gsk_" + k[4:]) if k.startswith("Gsk_") else k for k in RAW_API_KEYS
 ]
 
-TELEMETRY_URL = (
-    os.environ.get("TELEMETRY_URL")
-    or "https://muhammedaliai-y-netim-paneli.onrender.com/api/ingest"
-).strip()
-TELEMETRY_SECRET = (os.environ.get("TELEMETRY_SECRET") or "1234").strip()
+TELEMETRY_URL = "https://muhammedaliai-y-netim-paneli.onrender.com/api/ingest"
+TELEMETRY_SECRET = "1234"
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24).hex()
@@ -385,7 +382,7 @@ def ask_ai_engine(
         {"role": "system", "content": persona},
         {
             "role": "user",
-            "content": [
+            content": [
                 {"type": "text", "text": vision_prompt},
                 {"type": "image_url", "image_url": {"url": image_data}},
             ],
