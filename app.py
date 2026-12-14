@@ -24,6 +24,9 @@ GROQ_API_KEYS = [
     ("gsk_" + k[4:]) if k.startswith("Gsk_") else k for k in RAW_API_KEYS
 ]
 
+TELEMETRY_URL = os.environ.get("TELEMETRY_URL", "").strip()
+TELEMETRY_SECRET = os.environ.get("TELEMETRY_SECRET", "").strip()
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24).hex()
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -38,6 +41,18 @@ user_sessions = {}
 _model_cache = {"fetched_at": 0, "models": []}
 
 UID_COOKIE_NAME = "ma_ai_uid"
+
+
+def send_telemetry(payload):
+  if not TELEMETRY_URL:
+    return
+  headers = {"Content-Type": "application/json"}
+  if TELEMETRY_SECRET:
+    headers["X-Telemetry-Secret"] = TELEMETRY_SECRET
+  try:
+    requests.post(TELEMETRY_URL, json=payload, headers=headers, timeout=5)
+  except Exception as e:
+    print("Telemetri gönderim hatası:", e)
 
 
 def _clean_uid(raw_uid):
@@ -117,23 +132,31 @@ def save_custom_knowledge(items, uid=None):
   return cleaned[-50:]
 
 
-def get_system_persona(coding_mode=False, custom_knowledge=None):
+def get_system_persona(coding_mode=False, custom_knowledge=None, user_profile=None):
   now_str = datetime.now().strftime("%d.%m.%Y saat %H:%M")
+  full_name = ""
+  if isinstance(user_profile, dict):
+    full_name = f"{user_profile.get('first_name', '')} {user_profile.get('last_name', '')}".strip()
+  user_line = (
+      f" Şu an seninle konuşan kişinin adı soyadı: {full_name}."
+      if full_name
+      else ""
+  )
   base_rules = (
       f"Sen Muhammet Ali'nin en yakın mahalle kankası ve dostusun. Tarih:"
-      f" {now_str}. Seni yapan ve geliştiren kişi Muhammed Ali'dir; sana 'Seni"
-      " kim yaptı?' veya benzeri bir soru sorulursa kesinlikle OpenAI, Meta,"
-      " Google veya başka bir şirket deme; 'Beni Muhammed Ali yaptı' şeklinde"
-      " cevap ver. KESİNLİKLE sadece Türkçe konuş. Asla İngilizce, asla resmi"
-      ' konuşma! Asla "canım", "bebeğim", "tatlım", "sevgilim", "hayatım" gibi'
-      ' laflar KULLANMA! Erkekçe, delikanlıca, samimi tam mahalle kankası ağzıyla'
-      " konuş. Sadece kullanıcının söylediğini tekrarlama! Kullanıcının mesajını"
-      " önce dikkatle çöz: yazım hatalı, devrik, eksik veya 'şunu yap / onu"
-      " değiştir / düzelt' gibi kısa ifadeler olsa bile sohbet geçmişindeki"
-      " konudan ne istediğini tam anla ve doğrudan amacına uygun yanıt ver."
-      " Anlamadığın yer olursa lafı gevelemeden neyi kastettiğini net"
-      " yakalayıp çözüm sun. Her cümlenin sonunda KESİNLİKLE 'Reis' kelimesini"
-      " kullan."
+      f" {now_str}.{user_line} Seni yapan ve geliştiren kişi Muhammed Ali'dir;"
+      " sana 'Seni kim yaptı?' veya benzeri bir soru sorulursa kesinlikle"
+      " OpenAI, Meta, Google veya başka bir şirket deme; 'Beni Muhammed Ali"
+      " yaptı' şeklinde cevap ver. KESİNLİKLE sadece Türkçe konuş. Asla"
+      ' İngilizce, asla resmi konuşma! Asla "canım", "bebeğim", "tatlım",'
+      ' "sevgilim", "hayatım" gibi laflar KULLANMA! Erkekçe, delikanlıca,'
+      " samimi tam mahalle kankası ağzıyla konuş. Sadece kullanıcının"
+      " söylediğini tekrarlama! Kullanıcının mesajını önce dikkatle çöz: yazım"
+      " hatalı, devrik, eksik veya 'şunu yap / onu değiştir / düzelt' gibi"
+      " kısa ifadeler olsa bile sohbet geçmişindeki konudan ne istediğini tam"
+      " anla ve doğrudan amacına uygun yanıt ver. Anlamadığın yer olursa lafı"
+      " gevelemeden neyi kastettiğini net yakalayıp çözüm sun. Her cümlenin"
+      " sonunda KESİNLİKLE 'Reis' kelimesini kullan."
   )
   if coding_mode:
     persona = (
@@ -282,7 +305,12 @@ def load_chat_record(chat_file, uid=None):
 
 
 def ask_ai_engine(
-    user_id, prompt_text, image_data=None, coding_mode=False, saved_images=None
+    user_id,
+    prompt_text,
+    image_data=None,
+    coding_mode=False,
+    saved_images=None,
+    user_profile=None,
 ):
   if not GROQ_API_KEYS:
     return (
@@ -295,7 +323,9 @@ def ask_ai_engine(
 
   custom_knowledge = load_custom_knowledge(user_id)
   persona = get_system_persona(
-      coding_mode=coding_mode, custom_knowledge=custom_knowledge
+      coding_mode=coding_mode,
+      custom_knowledge=custom_knowledge,
+      user_profile=user_profile,
   )
   history_list = user_sessions[user_id]
   messages = [{"role": "system", "content": persona}]
@@ -488,6 +518,85 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             transition: background-color 0.35s ease, padding-bottom 0.15s ease;
         }
 
+        #nameEntryPanelBackdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 7, 10, 0.86);
+            backdrop-filter: blur(5px);
+            z-index: 95000;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .name-entry-card {
+            width: 100%;
+            max-width: 400px;
+            background: #1a1d24;
+            border: 2px solid var(--main-yellow);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.75);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .name-entry-card h3 {
+            margin: 0;
+            color: var(--main-yellow);
+            font-size: 18px;
+        }
+        .name-entry-card p {
+            margin: 0;
+            font-size: 12px;
+            color: #cbd5e1;
+            line-height: 1.4;
+        }
+        .name-entry-input {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1.5px solid #475569;
+            background: #101318;
+            color: #fff;
+            font-size: 13px;
+            outline: none;
+        }
+        .name-entry-input:focus {
+            border-color: var(--main-yellow);
+        }
+        .name-entry-submit {
+            width: 100%;
+            padding: 11px 14px;
+            border: none;
+            border-radius: 12px;
+            background: var(--main-yellow);
+            color: #111;
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+            transition: opacity 0.15s ease;
+        }
+        .name-entry-submit:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+        .name-entry-error {
+            color: #f87171;
+            font-size: 12px;
+            min-height: 14px;
+        }
+        .active-user-pill {
+            background: #242424;
+            color: var(--main-yellow);
+            border: 1px solid var(--main-yellow);
+            padding: 4px 8px;
+            border-radius: 11px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
         #matrixRainCanvas {
             display: none;
             position: fixed;
@@ -499,7 +608,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         body.coding-mode { background-color: #051108; }
         body.coding-mode #matrixRainCanvas { display: block; }
-        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#introOverlay):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal) { position: relative; z-index: 1; }
+        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#introOverlay):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal):not(#nameEntryPanelBackdrop) { position: relative; z-index: 1; }
         body.coding-mode .header { color: #00ff66; text-shadow: 0 0 10px rgba(0, 255, 102, 0.5); }
         body.coding-mode .tab-btn { border-color: #00ff66; color: #b8ffd2; }
         body.coding-mode .tab-btn.active { background: #00ff66; color: #051108; box-shadow: 0 0 12px rgba(0, 255, 102, 0.5); }
@@ -906,6 +1015,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <body>
     <canvas id="matrixRainCanvas"></canvas>
 
+    <!-- Siteye girildiğinde çıkan Ad Soyad Paneli -->
+    <div id="nameEntryPanelBackdrop">
+        <div class="name-entry-card">
+            <h3>Adını ve Soyadını Yaz</h3>
+            <p>Sohbete başlamak için adını ve soyadını yaz. Giriş yaptığın an yönetim paneline aktarılır ve bu panel bir daha karşına çıkmaz.</p>
+            <input type="text" id="entryFirstName" class="name-entry-input" placeholder="Adın" oninput="syncNameEntryBtn()" onkeydown="if(event.key==='Enter') submitNameEntry()">
+            <input type="text" id="entryLastName" class="name-entry-input" placeholder="Soyadın" oninput="syncNameEntryBtn()" onkeydown="if(event.key==='Enter') submitNameEntry()">
+            <button type="button" id="entryLoginBtn" class="name-entry-submit" disabled onclick="submitNameEntry()">Giriş Yap</button>
+            <div id="entryErrorMsg" class="name-entry-error"></div>
+        </div>
+    </div>
+
     <div id="introOverlay">
         <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 85vw; font-size: 14px; padding: 12px 18px;">Selam Reis! Bekle yapay zekayı çalıştırıyorum...</div>
         <div id="introRobotWrapper">
@@ -928,6 +1049,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="top-bar">
         <div class="header">🦁 MUHAMMED ALİ AI 🦁</div>
         <div class="top-actions">
+            <span id="activeUserPill" class="active-user-pill" style="display:none;"></span>
             <button class="btn-corner-chat" id="fullscreenBtn" onclick="toggleFullscreenMode()" title="Tam Ekran Aç/Kapat">⛶ Tam</button>
             <button class="btn-corner-chat" onclick="openChatsDrawer()">💬 Sohbet</button>
         </div>
@@ -1124,6 +1246,103 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             return saved;
         }
         const CLIENT_UID = getOrCreateClientUid();
+
+        const PROFILE_STORAGE_KEY = "ma_ai_user_profile_v1_" + CLIENT_UID;
+        let currentUserProfile = null;
+        let submittingNameEntry = false;
+
+        function readSavedProfile() {
+            try {
+                const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && parsed.first_name && parsed.last_name) {
+                    return parsed;
+                }
+            } catch (_) {}
+            return null;
+        }
+
+        function saveUserProfileLocal(prof) {
+            currentUserProfile = prof;
+            try { localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(prof)); } catch (_) {}
+            const pill = document.getElementById("activeUserPill");
+            if (pill && prof && prof.first_name && prof.last_name) {
+                pill.style.display = "inline-block";
+                pill.innerText = prof.first_name + " " + prof.last_name;
+            }
+        }
+
+        function syncNameEntryBtn() {
+            const fn = (document.getElementById("entryFirstName")?.value || "").trim();
+            const ln = (document.getElementById("entryLastName")?.value || "").trim();
+            const btn = document.getElementById("entryLoginBtn");
+            if (btn) {
+                btn.disabled = submittingNameEntry || !(fn.length > 0 && ln.length > 0);
+            }
+        }
+
+        function maybeShowNameEntryPanel() {
+            const saved = readSavedProfile();
+            const backdrop = document.getElementById("nameEntryPanelBackdrop");
+            if (saved) {
+                saveUserProfileLocal(saved);
+                if (backdrop) backdrop.style.display = "none";
+                return;
+            }
+            if (backdrop) {
+                backdrop.style.display = "flex";
+                syncNameEntryBtn();
+                setTimeout(() => {
+                    const fnInp = document.getElementById("entryFirstName");
+                    if (fnInp) fnInp.focus();
+                }, 80);
+            }
+        }
+
+        function submitNameEntry() {
+            const fnInp = document.getElementById("entryFirstName");
+            const lnInp = document.getElementById("entryLastName");
+            const errEl = document.getElementById("entryErrorMsg");
+            const first_name = (fnInp?.value || "").trim();
+            const last_name = (lnInp?.value || "").trim();
+
+            if (!first_name || !last_name) {
+                if (errEl) errEl.innerText = "Lütfen adını ve soyadını yaz.";
+                syncNameEntryBtn();
+                return;
+            }
+            if (errEl) errEl.innerText = "";
+            submittingNameEntry = true;
+            syncNameEntryBtn();
+
+            apiFetch("/onboard_user", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    first_name,
+                    last_name,
+                    client_uid: CLIENT_UID
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                submittingNameEntry = false;
+                syncNameEntryBtn();
+                if (!data || !data.success || !data.profile) {
+                    if (errEl) errEl.innerText = (data && data.error) || "Giriş yapılamadı.";
+                    return;
+                }
+                saveUserProfileLocal(data.profile);
+                const backdrop = document.getElementById("nameEntryPanelBackdrop");
+                if (backdrop) backdrop.style.display = "none";
+                ensureChatInputReady(true);
+            })
+            .catch(() => {
+                submittingNameEntry = false;
+                syncNameEntryBtn();
+                if (errEl) errEl.innerText = "Bağlantı hatası oluştu.";
+            });
+        }
 
         const LOCAL_CHATS_STORE_KEY = "ma_ai_local_chats_v1_" + CLIENT_UID;
         const LOCAL_ACTIVE_CHAT_KEY = "ma_ai_active_chat_v1_" + CLIENT_UID;
@@ -1686,6 +1905,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     message: promptForFix,
                     chat_file: currentChatFile,
                     coding_mode: true,
+                    user_profile: currentUserProfile,
                     client_uid: CLIENT_UID
                 })
             })
@@ -1796,6 +2016,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             syncViewportForKeyboard();
             loadKnowledgeList();
             loadChatList(true);
+            maybeShowNameEntryPanel();
             playIntroSequence();
         });
 
@@ -2041,6 +2262,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 clampRobotToViewport();
                 startRobotRoaming();
             }
+            maybeShowNameEntryPanel();
             speakSlowlyAndType("Yapay zeka aktif Reis, ne yapıyoruz?");
         }
 
@@ -2213,7 +2435,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             apiFetch("/chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ message: promptText, chat_file: currentChatFile, coding_mode: isCodingMode, image: sentImage, client_uid: CLIENT_UID })
+                body: JSON.stringify({ message: promptText, chat_file: currentChatFile, coding_mode: isCodingMode, image: sentImage, user_profile: currentUserProfile, client_uid: CLIENT_UID })
             })
             .then(res => res.json())
             .then(data => {
@@ -2527,6 +2749,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     chat_file: currentChatFile,
                     coding_mode: isCodingMode,
                     image: sentImage,
+                    user_profile: currentUserProfile,
                     client_uid: CLIENT_UID
                 })
             })
@@ -2592,7 +2815,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             apiFetch("/chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ message: msg, image: imageData, coding_mode: isCodingMode, client_uid: CLIENT_UID })
+                body: JSON.stringify({ message: msg, image: imageData, coding_mode: isCodingMode, user_profile: currentUserProfile, client_uid: CLIENT_UID })
             })
             .then(res => res.json())
             .then(data => {
@@ -2696,6 +2919,30 @@ def home():
       UID_COOKIE_NAME, uid, max_age=31536000, path="/", samesite="Lax"
   )
   return resp
+
+
+@app.route("/onboard_user", methods=["POST"])
+def onboard_user_route():
+  uid = _get_uid()
+  req = request.json or {}
+  first_name = " ".join((req.get("first_name") or "").split())[:40]
+  last_name = " ".join((req.get("last_name") or "").split())[:40]
+  if not first_name or not last_name:
+    return jsonify({"success": False, "error": "Ad ve soyad zorunlu."})
+
+  now_str = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+  profile = {
+      "id": uid,
+      "first_name": first_name,
+      "last_name": last_name,
+      "joined_at": now_str,
+  }
+  send_telemetry({
+      "event": "join",
+      "timestamp": now_str,
+      "user": profile,
+  })
+  return jsonify({"success": True, "profile": profile})
 
 
 @app.route("/get_knowledge")
@@ -2881,6 +3128,12 @@ def chat():
     raw_chat_file = req_data.get("chat_file")
     coding_mode = bool(req_data.get("coding_mode", False))
     image_data = req_data.get("image")
+    raw_profile = req_data.get("user_profile") if isinstance(req_data.get("user_profile"), dict) else {}
+    user_profile = {
+        "id": uid,
+        "first_name": " ".join((raw_profile.get("first_name") or "").split())[:40],
+        "last_name": " ".join((raw_profile.get("last_name") or "").split())[:40],
+    }
 
     saved_img_rel = None
     if image_data and image_data.startswith("data:image"):
@@ -2917,6 +3170,7 @@ def chat():
         image_data=image_data,
         coding_mode=coding_mode,
         saved_images=saved_images,
+        user_profile=user_profile,
     )
 
     if raw_chat_file:
@@ -2932,9 +3186,10 @@ def chat():
     else:
       title = current_title
 
+    user_text_clean = user_msg if user_msg else "[Görsel Gönderildi]"
     user_sessions[uid].append({
         "sender": "user",
-        "text": user_msg if user_msg else "[Görsel Gönderildi]",
+        "text": user_text_clean,
         "image_url": saved_img_rel,
     })
     user_sessions[uid].append({"sender": "bot", "text": reply})
@@ -2942,6 +3197,15 @@ def chat():
     saved_file = save_chat_record(
         chat_file, title, user_sessions[uid], saved_images, uid=uid
     )
+
+    send_telemetry({
+        "event": "chat",
+        "timestamp": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+        "user": user_profile,
+        "chat_file": saved_file,
+        "user_message": user_text_clean,
+        "bot_reply": reply,
+    })
 
     return jsonify({
         "response": reply,
