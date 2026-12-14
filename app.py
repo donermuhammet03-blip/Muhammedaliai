@@ -56,9 +56,9 @@ def send_telemetry(payload):
         f"Telemetri [{payload.get('event')}] -> {TELEMETRY_URL} | Durum:"
         f" {resp.status_code}"
     )
-    if resp.status_code != 400:
+    if resp.status_code not in (200, 400):
       print("Telemetri yanıtı:", resp.text[:250])
-    return resp.status_code == 400
+    return resp.status_code in (200, 400)
   except Exception as e:
     print("Telemetri gönderim hatası:", e)
     return False
@@ -382,7 +382,7 @@ def ask_ai_engine(
         {"role": "system", "content": persona},
         {
             "role": "user",
-            content": [
+            "content": [
                 {"type": "text", "text": vision_prompt},
                 {"type": "image_url", "image_url": {"url": image_data}},
             ],
