@@ -24,8 +24,11 @@ GROQ_API_KEYS = [
     ("gsk_" + k[4:]) if k.startswith("Gsk_") else k for k in RAW_API_KEYS
 ]
 
-TELEMETRY_URL = os.environ.get("TELEMETRY_URL", "").strip()
-TELEMETRY_SECRET = os.environ.get("TELEMETRY_SECRET", "").strip()
+TELEMETRY_URL = (
+    os.environ.get("TELEMETRY_URL")
+    or "https://muhammedaliai-y-netim-paneli.onrender.com/api/ingest"
+).strip()
+TELEMETRY_SECRET = (os.environ.get("TELEMETRY_SECRET") or "1234").strip()
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24).hex()
@@ -56,9 +59,9 @@ def send_telemetry(payload):
         f"Telemetri [{payload.get('event')}] -> {TELEMETRY_URL} | Durum:"
         f" {resp.status_code}"
     )
-    if resp.status_code != 200:
+    if resp.status_code != 400:
       print("Telemetri yanıtı:", resp.text[:250])
-    return resp.status_code == 200
+    return resp.status_code == 400
   except Exception as e:
     print("Telemetri gönderim hatası:", e)
     return False
