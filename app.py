@@ -56,9 +56,9 @@ def send_telemetry(payload):
         f"Telemetri [{payload.get('event')}] -> {TELEMETRY_URL} | Durum:"
         f" {resp.status_code}"
     )
-    if resp.status_code not in (200, 400):
+    if resp.status_code != 200:
       print("Telemetri yanıtı:", resp.text[:250])
-    return resp.status_code in (200, 400)
+    return resp.status_code == 200
   except Exception as e:
     print("Telemetri gönderim hatası:", e)
     return False
@@ -382,7 +382,7 @@ def ask_ai_engine(
         {"role": "system", "content": persona},
         {
             "role": "user",
-            "content": [
+            content": [
                 {"type": "text", "text": vision_prompt},
                 {"type": "image_url", "image_url": {"url": image_data}},
             ],
@@ -979,7 +979,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .led-eyes { display: flex; gap: 9px; margin-bottom: 3px; }
         .led-eye { width: 7px; height: 7px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
         .led-mouth { width: 15px; height: 2.5px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
-        .robot-torso { width: 36px; height: 30px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 7px; margin-top: 2px; position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .robot-torso { width: 36px; height: 30px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 7px; margin-top: 2px; position: relative; z-1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
         #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-index: 5; }
         #robotHeldPhoto img { width: 100%; height: 100%; object-fit: cover; }
         .robot-heart { width: 8px; height: 8px; background: var(--current-led, var(--led-color)); border-radius: 50%; box-shadow: 0 0 7px var(--current-led, var(--led-color)); z-index: 6; }
@@ -3136,10 +3136,16 @@ def chat():
     raw_chat_file = req_data.get("chat_file")
     coding_mode = bool(req_data.get("coding_mode", False))
     image_data = req_data.get("image")
-    raw_profile = req_data.get("user_profile") if isinstance(req_data.get("user_profile"), dict) else {}
+    raw_profile = (
+        req_data.get("user_profile")
+        if isinstance(req_data.get("user_profile"), dict)
+        else {}
+    )
     user_profile = {
         "id": uid,
-        "first_name": " ".join((raw_profile.get("first_name") or "").split())[:40],
+        "first_name": " ".join((raw_profile.get("first_name") or "").split())[
+            :40
+        ],
         "last_name": " ".join((raw_profile.get("last_name") or "").split())[:40],
     }
 
