@@ -382,7 +382,7 @@ def ask_ai_engine(
         {"role": "system", "content": persona},
         {
             "role": "user",
-            content": [
+            "content": [
                 {"type": "text", "text": vision_prompt},
                 {"type": "image_url", "image_url": {"url": image_data}},
             ],
@@ -975,7 +975,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: left 0.1s linear, top 0.1s linear; }
         .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 4px; }
-        .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; transition: all 0.4s ease; }
+        .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-2; transition: all 0.4s ease; }
         .led-eyes { display: flex; gap: 9px; margin-bottom: 3px; }
         .led-eye { width: 7px; height: 7px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
         .led-mouth { width: 15px; height: 2.5px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
