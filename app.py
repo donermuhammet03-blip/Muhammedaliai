@@ -934,6 +934,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
+        .btn-chat-item-rename {
+            background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow);
+            border-radius: 9px; padding: 4px 8px; font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+        }
+        body.coding-mode .btn-chat-item-rename {
+            color: #00ff66; border-color: #00ff66; background: #0d2214;
+        }
 
         .knowledge-box { background: #1b1b1b; border: 1px solid #3d3d3d; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
         .knowledge-input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #444; background: #252525; color: #fff; font-size: 12px; outline: none; }
@@ -1059,7 +1066,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <select id="chatSelect" onchange="loadChat(this.value)">
                 <option value="">Sohbet Seç...</option>
             </select>
-            <button class="btn-rename" onclick="renameCurrentChat()">✏️ Ad</button>
+            <button class="btn-rename" onclick="renameCurrentChat()">✏️ Ad Ver</button>
         </div>
 
         <div class="chat-title-bar">
@@ -1145,6 +1152,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <button class="btn-red" onclick="closeChatsDrawer()">✕</button>
             </div>
             <button class="btn-yellow" onclick="newChat(); closeChatsDrawer();">+ Yeni Sohbet Başlat</button>
+            <button class="btn-yellow" onclick="renameCurrentChat()">✏️ Sohbete Ad Ver</button>
             <button class="btn-yellow" id="codeModeBtn" style="background:#14281a; color:#00ff66; border:1.5px solid #00ff66;" onclick="toggleCodingMode()">💻 Kodlama Modu: Kapalı</button>
             <button class="btn-yellow" id="robotToggleBtn" style="background:#00ffcc; color:#000;" onclick="toggleMiniRobot()">🤖 LED Robot Aktif</button>
             <button class="btn-red" onclick="resetLastNameOnly(); closeChatsDrawer();">🔁 Soyadı Resetle</button>
@@ -1208,7 +1216,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <script>
-        // Dahili Müzik Motoru: Sadece Sufle
         const SUFLE_TRACK = {
             name: "Sufle",
             wave: "triangle",
@@ -1961,20 +1968,60 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             chatsMeta.forEach(item => {
                 const div = document.createElement("div");
                 div.className = "chat-list-item " + (item.file === currentChatFile ? "active-chat" : "");
-                div.innerHTML = `<div class="chat-list-title" onclick="loadChat('${item.file}'); closeChatsDrawer();">${escapeHtml(item.title)}</div>`;
+                const titleDiv = document.createElement("div");
+                titleDiv.className = "chat-list-title";
+                titleDiv.innerText = item.title || "Yeni Sohbet";
+                titleDiv.onclick = () => { loadChat(item.file); closeChatsDrawer(); };
+
+                const renameBtn = document.createElement("button");
+                renameBtn.type = "button";
+                renameBtn.className = "btn-chat-item-rename";
+                renameBtn.innerText = "✏️ Ad Ver";
+                renameBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    renameSpecificChat(item.file, item.title || "Yeni Sohbet");
+                };
+
+                div.appendChild(titleDiv);
+                div.appendChild(renameBtn);
                 box.appendChild(div);
             });
         }
-        function renameCurrentChat() {
-            if (!currentChatFile) return;
-            const nextTitle = prompt("Sohbete yeni ad ver Reis:", currentChatTitle || "");
+        function renameSpecificChat(targetFile, fallbackTitle = "Yeni Sohbet") {
+            if (!targetFile) return;
+            const nextTitle = prompt("Sohbete yeni ad ver Reis:", fallbackTitle);
             if (!nextTitle || !nextTitle.trim()) return;
-            currentChatTitle = nextTitle.trim();
-            updateChatHeaderUI();
+            const cleanTitle = nextTitle.trim().slice(0, 45);
+
+            if (targetFile === currentChatFile) {
+                currentChatTitle = cleanTitle;
+                updateChatHeaderUI();
+                saveChatToLocalStore(targetFile, cleanTitle, chatHistory, savedImages);
+            } else {
+                const localMap = readLocalChatsMap();
+                if (localMap[targetFile]) {
+                    localMap[targetFile].title = cleanTitle;
+                    writeLocalChatsMap(localMap);
+                }
+            }
+            chatsMeta = chatsMeta.map(it => it.file === targetFile ? Object.assign({}, it, { title: cleanTitle }) : it);
+            applyChatsSelectAndAutoOpen(chatsMeta, false);
+            renderDrawerChats();
+
             apiFetch("/rename_chat", {
                 method: "POST", headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ chat_file: currentChatFile, title: currentChatTitle, client_uid: CLIENT_UID })
+                body: JSON.stringify({ chat_file: targetFile, title: cleanTitle, client_uid: CLIENT_UID })
             }).catch(() => {});
+        }
+        function renameCurrentChat() {
+            if (!currentChatFile) {
+                newChat();
+                setTimeout(() => {
+                    if (currentChatFile) renameSpecificChat(currentChatFile, currentChatTitle);
+                }, 150);
+                return;
+            }
+            renameSpecificChat(currentChatFile, currentChatTitle || "");
         }
         function setRobotMood(mood) {
             let color = "#00ffcc";
