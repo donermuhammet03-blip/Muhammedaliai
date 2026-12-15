@@ -1015,8 +1015,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <button class="tab-btn" onclick="openTab('camTab', this)">Kamera</button>
         <button class="tab-btn" onclick="openTab('galleryTab', this)">Galeri</button>
         <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()">🤖 Bot</button>
-        <button class="tab-btn music-shortcut-btn" id="tabMusicToggleBtn" onclick="toggleBgMusic()">🎵 Müzik: Aç</button>
-        <button class="tab-btn music-shortcut-btn" id="tabMusicNextBtn" onclick="nextBgTrack()">⏭️ Katibim Marşı</button>
+        <button class="tab-btn music-shortcut-btn" id="tabMusicToggleBtn" onclick="toggleBgMusic()">🎵 Sufle: Aç</button>
+        <button class="tab-btn music-shortcut-btn" id="tabMusicNextBtn" onclick="nextBgTrack()">🎶 Sufle</button>
     </div>
 
     <div id="chatTab" class="tab-content active">
@@ -1173,32 +1173,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <script>
-        // Dahili Müzik Motoru: Sufle Ritim & Katibim Marşı
-        const BG_TRACKS = [
-            {
-                name: "Sufle",
-                wave: "triangle",
-                tempoMs: 230,
-                notes: [
-                    329.63, 392.00, 440.00, 493.88,
-                    440.00, 392.00, 329.63, 293.66,
-                    329.63, 392.00, 523.25, 493.88
-                ]
-            },
-            {
-                name: "Katibim Marşı",
-                wave: "square",
-                tempoMs: 240,
-                notes: [
-                    293.66, 369.99, 440.00, 440.00,
-                    392.00, 369.99, 329.63, 293.66,
-                    369.99, 440.00, 493.88, 440.00,
-                    392.00, 369.99, 329.63, 293.66
-                ]
-            }
-        ];
+        // Dahili Müzik Motoru: Sadece Sufle
+        const SUFLE_TRACK = {
+            name: "Sufle",
+            wave: "triangle",
+            tempoMs: 225,
+            notes: [
+                329.63, 392.00, 440.00, 493.88,
+                440.00, 392.00, 329.63, 293.66,
+                329.63, 392.00, 523.25, 493.88
+            ]
+        };
         let bgMusicPlaying = false;
-        let bgTrackIndex = 0;
         let bgNoteIndex = 0;
         let bgMusicTimer = null;
         let bgAudioCtx = null;
@@ -1235,14 +1221,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function syncMusicButtonsUI() {
             const tBtn = document.getElementById("tabMusicToggleBtn");
             const nBtn = document.getElementById("tabMusicNextBtn");
-            const activeTrack = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
-            const nextTrack = BG_TRACKS[(bgTrackIndex + 1) % BG_TRACKS.length] || BG_TRACKS[1];
             if (tBtn) {
                 tBtn.classList.toggle("playing", bgMusicPlaying);
-                tBtn.innerText = bgMusicPlaying ? ("🔊 " + activeTrack.name) : "🔇 Müzik: Kapalı";
+                tBtn.innerText = bgMusicPlaying ? "🔊 Sufle: Açık" : "🔇 Sufle: Kapalı";
             }
             if (nBtn) {
-                nBtn.innerText = "⏭️ " + nextTrack.name;
+                nBtn.innerText = "🎶 Sufle";
             }
         }
 
@@ -1255,16 +1239,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         function startBgMusicLoop() {
             stopBgMusicLoop();
-            const activeTrack = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
             const tick = () => {
                 if (!bgMusicPlaying) return;
-                const tr = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
-                const f = tr.notes[bgNoteIndex % tr.notes.length];
-                playToneStep(f, (tr.tempoMs / 1000) * 0.85, tr.wave);
+                const f = SUFLE_TRACK.notes[bgNoteIndex % SUFLE_TRACK.notes.length];
+                playToneStep(f, (SUFLE_TRACK.tempoMs / 1000) * 0.85, SUFLE_TRACK.wave);
                 bgNoteIndex++;
             };
             tick();
-            bgMusicTimer = setInterval(tick, activeTrack.tempoMs);
+            bgMusicTimer = setInterval(tick, SUFLE_TRACK.tempoMs);
         }
 
         function toggleBgMusic() {
@@ -1272,23 +1254,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             bgMusicPlaying = !bgMusicPlaying;
             if (bgMusicPlaying) {
                 startBgMusicLoop();
-                speakSlowlyAndType((BG_TRACKS[bgTrackIndex]?.name || "Müzik") + " çalıyor Reis.");
+                speakSlowlyAndType("Sufle çalıyor Reis.");
             } else {
                 stopBgMusicLoop();
-                speakSlowlyAndType("Müzik kapandı Reis.");
+                speakSlowlyAndType("Sufle kapandı Reis.");
             }
             syncMusicButtonsUI();
         }
 
         function nextBgTrack() {
             ensureMusicAudioCtx();
-            stopBgMusicLoop();
-            bgTrackIndex = (bgTrackIndex + 1) % BG_TRACKS.length;
             bgNoteIndex = 0;
             bgMusicPlaying = true;
             syncMusicButtonsUI();
             startBgMusicLoop();
-            speakSlowlyAndType("Şarkı değişti: " + BG_TRACKS[bgTrackIndex].name + " Reis.");
+            speakSlowlyAndType("Sufle baştan çalıyor Reis.");
         }
 
         const CLIENT_STORAGE_KEY = "muhammed_ali_ai_client_uid_v1";
