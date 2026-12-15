@@ -908,6 +908,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             from { transform: translateX(100%); opacity: 0.7; }
             to { transform: translateX(0); opacity: 1; }
         }
+        @keyframes introRobotFloat {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-10px) scale(1.03); }
+        }
+        @keyframes introPulseGlow {
+            0%, 100% { box-shadow: 0 0 24px rgba(0, 255, 204, 0.45), 0 0 48px rgba(255, 204, 0, 0.25); }
+            50% { box-shadow: 0 0 36px rgba(0, 255, 204, 0.8), 0 0 64px rgba(255, 204, 0, 0.45); }
+        }
         @keyframes codingShockWave {
             0% { opacity: 0.95; transform: scale(0.15); }
             65% { opacity: 0.75; transform: scale(1.45); }
@@ -933,6 +941,58 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             0% { transform: rotate(-28deg); }
             50% { transform: rotate(28deg); }
             100% { transform: rotate(-28deg); }
+        }
+
+        #introOverlay {
+            position: fixed; inset: 0; z-index: 99000;
+            background: radial-gradient(circle at top, #2a0000 0%, #110608 65%, #070709 100%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 20px; text-align: center; overflow: hidden;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        #introOverlay.hiding {
+            opacity: 0; transform: scale(1.04); pointer-events: none;
+        }
+        #introParticlesCanvas {
+            position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;
+        }
+        .intro-card {
+            position: relative; z-index: 1;
+            width: 100%; max-width: 390px;
+            background: rgba(22, 24, 30, 0.92);
+            border: 2px solid var(--main-yellow);
+            border-radius: 24px; padding: 22px 18px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+            display: flex; flex-direction: column; align-items: center; gap: 12px;
+            animation: modalPopIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .intro-robot-stage {
+            width: 96px; height: 96px; border-radius: 24px;
+            background: #10141a; border: 2px solid var(--led-color);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            animation: introRobotFloat 2.4s infinite ease-in-out, introPulseGlow 2.4s infinite ease-in-out;
+        }
+        .intro-robot-eyes { display: flex; gap: 16px; margin-bottom: 8px; }
+        .intro-robot-eye {
+            width: 14px; height: 14px; border-radius: 4px;
+            background: var(--led-color); box-shadow: 0 0 10px var(--led-color);
+        }
+        .intro-robot-mouth {
+            width: 32px; height: 5px; border-radius: 3px;
+            background: var(--main-yellow); box-shadow: 0 0 8px var(--main-yellow);
+        }
+        .intro-title {
+            margin: 0; font-size: 20px; font-weight: 900; color: var(--main-yellow);
+            text-shadow: 0 0 12px rgba(255, 204, 0, 0.35);
+        }
+        .intro-sub {
+            margin: 0; font-size: 13px; color: #e2e8f0; line-height: 1.45;
+        }
+        .btn-intro-start {
+            width: 100%; padding: 12px 16px; border: none; border-radius: 14px;
+            background: linear-gradient(135deg, var(--main-yellow), #ff9800);
+            color: #111; font-weight: 900; font-size: 14px; cursor: pointer;
+            box-shadow: 0 6px 20px rgba(255, 204, 0, 0.35);
         }
 
         #codingBurstOverlay {
@@ -996,7 +1056,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         }
         body.coding-mode { background-color: #051108; }
         body.coding-mode #matrixRainCanvas { display: block; }
-        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal):not(#nameEntryPanelBackdrop):not(#codingBurstOverlay) { position: relative; z-index: 1; }
+        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal):not(#nameEntryPanelBackdrop):not(#codingBurstOverlay):not(#introOverlay) { position: relative; z-index: 1; }
         body.coding-mode .header { color: #00ff66; text-shadow: 0 0 10px rgba(0, 255, 102, 0.5); }
         body.coding-mode .tab-btn { border-color: #00ff66; color: #b8ffd2; }
         body.coding-mode .tab-btn.active { background: #00ff66; color: #051108; box-shadow: 0 0 12px rgba(0, 255, 102, 0.5); }
@@ -1268,6 +1328,22 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </style>
 </head>
 <body>
+    <div id="introOverlay">
+        <canvas id="introParticlesCanvas"></canvas>
+        <div class="intro-card">
+            <div class="intro-robot-stage">
+                <div class="intro-robot-eyes">
+                    <div class="intro-robot-eye"></div>
+                    <div class="intro-robot-eye"></div>
+                </div>
+                <div class="intro-robot-mouth"></div>
+            </div>
+            <h2 class="intro-title">🦁 MUHAMMED ALİ AI 🦁</h2>
+            <p class="intro-sub">Selam Reis! Robot asistan ve sohbet motoru hazır. Başlamak için butona bas Reis.</p>
+            <button type="button" class="btn-intro-start" onclick="dismissIntroOverlay()">🚀 Başla Reis</button>
+        </div>
+    </div>
+
     <canvas id="matrixRainCanvas"></canvas>
     <div id="codingBurstOverlay"></div>
 
@@ -1479,6 +1555,55 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             console.error("UI Hatası:", message, source, lineno);
             return false;
         };
+
+        let introParticlesTimer = null;
+        function startIntroParticles() {
+            const c = document.getElementById("introParticlesCanvas");
+            if (!c) return;
+            const ctx = c.getContext("2d");
+            c.width = window.innerWidth;
+            c.height = window.innerHeight;
+            const pts = Array.from({ length: 28 }, () => ({
+                x: Math.random() * c.width,
+                y: Math.random() * c.height,
+                r: 1.5 + Math.random() * 2.5,
+                vx: (Math.random() - 0.5) * 1.2,
+                vy: -0.5 - Math.random() * 1.3,
+                col: Math.random() > 0.5 ? "#00ffcc" : "#ffcc00"
+            }));
+            if (introParticlesTimer) clearInterval(introParticlesTimer);
+            introParticlesTimer = setInterval(() => {
+                const ov = document.getElementById("introOverlay");
+                if (!ov || ov.style.display === "none") return;
+                ctx.clearRect(0, 0, c.width, c.height);
+                pts.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    if (p.y < -10) { p.y = c.height + 10; p.x = Math.random() * c.width; }
+                    if (p.x < -10) p.x = c.width + 10;
+                    if (p.x > c.width + 10) p.x = -10;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fillStyle = p.col;
+                    ctx.fill();
+                });
+            }, 35);
+        }
+
+        function dismissIntroOverlay() {
+            const ov = document.getElementById("introOverlay");
+            if (introParticlesTimer) {
+                clearInterval(introParticlesTimer);
+                introParticlesTimer = null;
+            }
+            if (ov) {
+                ov.classList.add("hiding");
+                setTimeout(() => {
+                    ov.style.display = "none";
+                }, 260);
+            }
+            maybeShowNameEntryPanel();
+        }
 
         let isSendingChat = false;
 
@@ -1794,6 +1919,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         }
 
         function maybeShowNameEntryPanel() {
+            const ov = document.getElementById("introOverlay");
+            if (ov && ov.style.display !== "none") return;
             const saved = readSavedProfile();
             const backdrop = document.getElementById("nameEntryPanelBackdrop");
             if (saved) {
@@ -2430,7 +2557,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 clampRobotToViewport();
                 startRobotRoaming();
             }
-            maybeShowNameEntryPanel();
+            startIntroParticles();
         });
 
         function syncRobotShortcutUI() {
@@ -3031,7 +3158,3 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </script>
 </body>
 </html>
-"""
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
