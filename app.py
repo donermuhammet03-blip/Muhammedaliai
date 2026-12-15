@@ -23,8 +23,11 @@ GROQ_API_KEYS = [
     ("gsk_" + k[4:]) if k.startswith("Gsk_") else k for k in RAW_API_KEYS
 ]
 
-TELEMETRY_URL = "https://muhammedaliai-y-netim-paneli.onrender.com/api/ingest"
-TELEMETRY_SECRET = "1234"
+TELEMETRY_URL = os.environ.get(
+    "TELEMETRY_URL",
+    "https://muhammedaliai-y-netim-paneli.onrender.com/api/ingest",
+)
+TELEMETRY_SECRET = os.environ.get("TELEMETRY_SECRET", "1234")
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24).hex()
@@ -1204,6 +1207,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             background: radial-gradient(circle at 50% 38%, #16233b 0%, #070a12 58%, #020306 100%);
             z-index: 99999; display: flex; flex-direction: column; justify-content: center;
             align-items: center; text-align: center; padding: 18px; overflow: hidden;
+            cursor: pointer; touch-action: manipulation;
         }
         #introOverlay.warping-out { animation: introExitWarp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards; pointer-events: none; }
         #introParticlesCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
@@ -1216,8 +1220,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             z-index: 1; pointer-events: none; animation: introBeamSweep 3.4s ease-in-out infinite;
         }
         .intro-stage {
-            position: relative; z-index: 3; display: flex; flex-direction: column;
-            align-items: center; gap: 12px; max-width: 92vw;
+            position: relative; z-index: 10; display: flex; flex-direction: column;
+            align-items: center; gap: 12px; max-width: 92vw; pointer-events: auto;
             transform: translate3d(var(--px, 0px), var(--py, 0px), 0); transition: transform 0.18s ease-out;
         }
         .intro-brand-badge {
@@ -1233,15 +1237,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             animation: introTitleReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .intro-core-orb {
-            width: 82px; height: 82px; border-radius: 50%;
+            position: relative; z-index: 20; width: 92px; height: 92px; border-radius: 50%;
             background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--led-color) 32%, #091826 78%);
-            border: 2px solid rgba(255, 204, 0, 0.8); display: flex; align-items: center;
-            justify-content: center; font-size: 32px; cursor: pointer;
+            border: 3px solid rgba(255, 204, 0, 0.9); display: flex; align-items: center;
+            justify-content: center; font-size: 38px; cursor: pointer;
+            user-select: none; -webkit-tap-highlight-color: transparent;
             animation: corePulseAura 2.2s ease-in-out infinite;
             transition: transform 0.18s ease;
         }
         .intro-core-orb:hover { transform: scale(1.1); }
-        #introRobotWrapper { position: relative; transform: translateY(-70px); opacity: 0; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease; display: flex; flex-direction: column; align-items: center; }
+        .intro-core-orb:active { transform: scale(0.92); }
+        #introRobotWrapper { position: relative; z-index: 15; transform: translateY(-70px); opacity: 0; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease; display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); opacity: 1; }
 
         #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: box-shadow 0.25s ease; }
@@ -1253,12 +1259,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         #miniRobotContainer.dancing .robot-leg.right { animation: danceLegKick 0.36s infinite reverse ease-in-out; }
         .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 4px; cursor: grab; }
         .robot-full-body:active { cursor: grabbing; }
-        .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-2; transition: all 0.3s ease; }
+        .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; transition: all 0.3s ease; }
         .led-eyes { display: flex; gap: 9px; margin-bottom: 3px; }
         .led-eye { width: 7px; height: 7px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
         .led-mouth { width: 15px; height: 2.5px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
-        .robot-torso { width: 36px; height: 30px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 7px; margin-top: 2px; position: relative; z-1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
-        #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-5; }
+        .robot-torso { width: 36px; height: 30px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 7px; margin-top: 2px; position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-index: 5; }
         #robotHeldPhoto img { width: 100%; height: 100%; object-fit: cover; }
         .robot-heart { width: 8px; height: 8px; background: var(--current-led, var(--led-color)); border-radius: 50%; box-shadow: 0 0 7px var(--current-led, var(--led-color)); z-index: 6; }
         .robot-arm { width: 6px; height: 20px; background: var(--current-led, var(--led-color)); border-radius: 4px; position: absolute; top: 44px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transform-origin: top center; }
@@ -1292,7 +1298,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .btn-robot-action { background: var(--led-color); color: #000; border: none; padding: 4px 6px; border-radius: 9px; font-size: 9px; font-weight: bold; cursor: pointer; }
         .btn-robot-close { background: #d9534f; color: #fff; border: none; padding: 4px 6px; border-radius: 9px; font-size: 9px; font-weight: bold; cursor: pointer; }
         .intro-row { display: flex; align-items: center; gap: 14px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
-        #introStartBtn { opacity: 1; transform: scale(1); transition: all 0.25s ease; background: linear-gradient(135deg, var(--main-yellow), #ff9800); color: #090b10; border: none; padding: 12px 22px; border-radius: 20px; font-weight: 900; font-size: 14px; box-shadow: 0 0 24px rgba(255, 204, 0, 0.55); cursor: pointer; }
+        #introStartBtn { position: relative; z-index: 20; opacity: 1; transform: scale(1); transition: all 0.25s ease; background: linear-gradient(135deg, var(--main-yellow), #ff9800); color: #090b10; border: none; padding: 12px 22px; border-radius: 20px; font-weight: 900; font-size: 14px; box-shadow: 0 0 24px rgba(255, 204, 0, 0.55); cursor: pointer; }
         #introStartBtn:hover { transform: scale(1.04); box-shadow: 0 0 32px rgba(0, 255, 204, 0.65); }
         #introStartBtn.pressed { transform: scale(0.92); background: #28a745; box-shadow: 0 0 30px #28a745; color: white; }
         #robotModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100dvh; background: rgba(0,0,0,0.8); z-index: 10000; justify-content: center; align-items: center; padding: 12px; }
@@ -1314,7 +1320,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
     </div>
 
-    <div id="introOverlay" onclick="if(event.target===this){launchMainApp();}">
+    <div id="introOverlay">
         <canvas id="introParticlesCanvas"></canvas>
         <div class="intro-hud-ring outer"></div>
         <div class="intro-hud-ring inner"></div>
@@ -1323,11 +1329,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="intro-stage" id="introParallaxStage">
             <div class="intro-brand-badge">⚡ Nöral Çekirdek v4.0 • Hazır</div>
             <h1 class="intro-hero-title">🦁 MUHAMMED ALİ AI 🦁</h1>
-            <div class="intro-core-orb" id="introCoreOrb" role="button" tabindex="0" title="AI'yı Başlatmak İçin Bas" onclick="event.stopPropagation(); launchMainApp();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();launchMainApp();}">🤖</div>
-            <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 86vw; font-size: 13px; padding: 10px 16px;" onclick="event.stopPropagation(); launchMainApp();">Ortadaki robota basınca AI açılır.</div>
+            <button type="button" class="intro-core-orb" id="introCoreOrb" title="AI'yı Başlatmak İçin Bas">🤖</button>
+            <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 86vw; font-size: 13px; padding: 10px 16px; cursor: pointer;">Ortadaki robota basınca AI açılır.</div>
             <div id="introRobotWrapper">
                 <div class="intro-row">
-                    <div class="robot-full-body idle-anim" id="introRobotBody" onclick="event.stopPropagation(); launchMainApp();" style="transform: scale(1.18); cursor:pointer;">
+                    <div class="robot-full-body idle-anim" id="introRobotBody" style="transform: scale(1.18); cursor:pointer;">
                         <div class="led-robot-head">
                             <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
                             <div class="led-mouth"></div>
@@ -1337,7 +1343,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                         <div class="robot-arm right"></div>
                         <div class="robot-legs"><div class="robot-leg left"></div><div class="robot-leg right"></div></div>
                     </div>
-                    <button id="introStartBtn" type="button" onclick="event.stopPropagation(); launchMainApp();">🚀 Yapay Zekayı Başlat</button>
+                    <button id="introStartBtn" type="button">🚀 Yapay Zekayı Başlat</button>
                 </div>
             </div>
         </div>
@@ -1542,6 +1548,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         let introParticleAnimId = null;
         let introParallaxBound = false;
+        let introLaunched = false;
 
         function startIntroParticles() {
             const canvas = document.getElementById("introParticlesCanvas");
@@ -1641,6 +1648,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     osc.stop(startAt + 0.24);
                 });
             } catch (_) {}
+        }
+
+        function bindIntroTrigger(el) {
+            if (!el) return;
+            const fire = (e) => {
+                if (e && e.cancelable) e.preventDefault();
+                if (e && e.stopPropagation) e.stopPropagation();
+                triggerManualLaunch();
+            };
+            el.addEventListener("click", fire);
+            el.addEventListener("touchend", fire, { passive: false });
+            el.addEventListener("pointerup", fire);
         }
 
         function speakTextById(elemId) {
@@ -1950,6 +1969,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             if (saved) {
                 saveUserProfileLocal(saved);
                 if (backdrop) backdrop.style.display = "none";
+                ensureChatInputReady(true);
                 return;
             }
             if (backdrop) {
@@ -2019,7 +2039,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             .catch(() => {
                 submittingNameEntry = false;
                 syncNameEntryBtn();
-                if (errEl) errEl.innerText = "Bağlantı hatası oluştu Reis.";
+                saveUserProfileLocal({ first_name, last_name });
+                const backdrop = document.getElementById("nameEntryPanelBackdrop");
+                if (backdrop) backdrop.style.display = "none";
+                ensureChatInputReady(true);
             });
         }
 
@@ -2306,8 +2329,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             const root = document.documentElement;
             if (!isFullscreenActive()) {
                 const req = root.requestFullscreen || root.webkitRequestFullscreen;
-                if (req) { const p = req.call(root); if (p && p.catch) p.catch(() => window.scrollTo(0, 1)); }
-                else window.scrollTo(0, 1);
+                if (req) {
+                    const p = req.call(root);
+                    if (p && p.catch) p.catch(() => speakSlowlyAndType("Tam ekran desteklenmiyor Reis."));
+                } else {
+                    speakSlowlyAndType("Tam ekran desteklenmiyor Reis.");
+                }
             } else {
                 const ext = document.exitFullscreen || document.webkitExitFullscreen;
                 if (ext) { const p = ext.call(document); if (p && p.catch) p.catch(() => {}); }
@@ -2553,6 +2580,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         window.addEventListener("DOMContentLoaded", () => {
             persistClientUid(CLIENT_UID);
             try { const lastActive = localStorage.getItem(LOCAL_ACTIVE_CHAT_KEY); if (lastActive) currentChatFile = lastActive; } catch (_) {}
+            bindIntroTrigger(document.getElementById("introCoreOrb"));
+            bindIntroTrigger(document.getElementById("introRobotBody"));
+            bindIntroTrigger(document.getElementById("introStartBtn"));
+            bindIntroTrigger(document.getElementById("introBubble"));
+            bindIntroTrigger(document.getElementById("introOverlay"));
             ensureChatInputReady(false);
             syncRobotShortcutUI();
             syncMusicButtonsUI();
@@ -2562,7 +2594,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             syncViewportForKeyboard();
             loadKnowledgeList();
             loadChatList(true);
-            maybeShowNameEntryPanel();
             playIntroSequence();
         });
 
@@ -2768,12 +2799,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 if (robotWrapper) robotWrapper.classList.add("arrived");
             }, 80);
             if (bubble) bubble.textContent = "Ortadaki robota basınca AI açılır.";
-            if (introAutoTimer) clearTimeout(introAutoTimer);
-            introAutoTimer = setTimeout(() => {
-                launchMainApp();
-            }, 1200);
         }
         function triggerManualLaunch() {
+            if (introLaunched) return;
+            introLaunched = true;
+            const startBtn = document.getElementById("introStartBtn");
+            if (startBtn) startBtn.classList.add("pressed");
             try { playIntroBootChime(); } catch (_) {}
             launchMainApp();
         }
@@ -2789,7 +2820,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 overlay.style.visibility = "hidden";
                 overlay.style.pointerEvents = "none";
             }
-            try { ensureChatInputReady(false); } catch (_) {}
+            try { maybeShowNameEntryPanel(); } catch (_) {}
             try { setRobotMood("normal"); } catch (_) {}
             try { syncRobotShortcutUI(); } catch (_) {}
             const robotElem = document.getElementById("miniRobotContainer");
@@ -2798,7 +2829,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 try { clampRobotToViewport(); } catch (_) {}
                 try { startRobotRoaming(); } catch (_) {}
             }
-            try { maybeShowNameEntryPanel(); } catch (_) {}
         }
         function startRobotRoaming() {
             const robotElem = document.getElementById("miniRobotContainer");
