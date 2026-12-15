@@ -1016,7 +1016,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <button class="tab-btn" onclick="openTab('galleryTab', this)">Galeri</button>
         <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()">🤖 Bot</button>
         <button class="tab-btn music-shortcut-btn" id="tabMusicToggleBtn" onclick="toggleBgMusic()">🎵 Müzik: Aç</button>
-        <button class="tab-btn music-shortcut-btn" id="tabMusicNextBtn" onclick="nextBgTrack()">⏭️ Sufle</button>
+        <button class="tab-btn music-shortcut-btn" id="tabMusicNextBtn" onclick="nextBgTrack()">⏭️ Katibim Marşı</button>
     </div>
 
     <div id="chatTab" class="tab-content active">
@@ -1177,13 +1177,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const BG_TRACKS = [
             {
                 name: "Sufle",
-                tempoMs: 240,
-                notes: [293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66, 246.94, 293.66, 392.00, 493.88, 440.00]
+                wave: "triangle",
+                tempoMs: 230,
+                notes: [
+                    329.63, 392.00, 440.00, 493.88,
+                    440.00, 392.00, 329.63, 293.66,
+                    329.63, 392.00, 523.25, 493.88
+                ]
             },
             {
                 name: "Katibim Marşı",
-                tempoMs: 250,
-                notes: [293.66, 369.99, 440.00, 440.00, 392.00, 369.99, 329.63, 293.66, 329.63, 369.99, 392.00, 369.99]
+                wave: "square",
+                tempoMs: 240,
+                notes: [
+                    293.66, 369.99, 440.00, 440.00,
+                    392.00, 369.99, 329.63, 293.66,
+                    369.99, 440.00, 493.88, 440.00,
+                    392.00, 369.99, 329.63, 293.66
+                ]
             }
         ];
         let bgMusicPlaying = false;
@@ -1192,55 +1203,72 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         let bgMusicTimer = null;
         let bgAudioCtx = null;
 
-        function playToneStep(freq, durSec) {
+        function ensureMusicAudioCtx() {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            if (!bgAudioCtx || bgAudioCtx.state === "closed") {
+                bgAudioCtx = new Ctx();
+            }
+            if (bgAudioCtx.state === "suspended") {
+                bgAudioCtx.resume().catch(() => {});
+            }
+            return bgAudioCtx;
+        }
+
+        function playToneStep(freq, durSec, waveType) {
             try {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return;
-                if (!bgAudioCtx) bgAudioCtx = new Ctx();
-                if (bgAudioCtx.state === "suspended") bgAudioCtx.resume();
-                const osc = bgAudioCtx.createOscillator();
-                const gain = bgAudioCtx.createGain();
-                osc.type = bgTrackIndex === 0 ? "triangle" : "square";
-                osc.frequency.setValueAtTime(freq, bgAudioCtx.currentTime);
-                gain.gain.setValueAtTime(0.035, bgAudioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.0008, bgAudioCtx.currentTime + durSec);
+                const ctx = ensureMusicAudioCtx();
+                if (!ctx || ctx.state !== "running") return;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = waveType || "triangle";
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(0.032, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + durSec);
                 osc.connect(gain);
-                gain.connect(bgAudioCtx.destination);
+                gain.connect(ctx.destination);
                 osc.start();
-                osc.stop(bgAudioCtx.currentTime + durSec);
+                osc.stop(ctx.currentTime + durSec);
             } catch (_) {}
         }
 
         function syncMusicButtonsUI() {
             const tBtn = document.getElementById("tabMusicToggleBtn");
             const nBtn = document.getElementById("tabMusicNextBtn");
-            const tr = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
+            const activeTrack = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
+            const nextTrack = BG_TRACKS[(bgTrackIndex + 1) % BG_TRACKS.length] || BG_TRACKS[1];
             if (tBtn) {
                 tBtn.classList.toggle("playing", bgMusicPlaying);
-                tBtn.innerText = bgMusicPlaying ? ("🔊 " + tr.name + " (Açık)") : "🔇 Müzik: Kapalı";
+                tBtn.innerText = bgMusicPlaying ? ("🔊 " + activeTrack.name) : "🔇 Müzik: Kapalı";
             }
             if (nBtn) {
-                nBtn.innerText = "⏭️ " + tr.name;
+                nBtn.innerText = "⏭️ " + nextTrack.name;
+            }
+        }
+
+        function stopBgMusicLoop() {
+            if (bgMusicTimer) {
+                clearInterval(bgMusicTimer);
+                bgMusicTimer = null;
             }
         }
 
         function startBgMusicLoop() {
             stopBgMusicLoop();
-            const tr = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
-            bgMusicTimer = setInterval(() => {
+            const activeTrack = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
+            const tick = () => {
                 if (!bgMusicPlaying) return;
-                const notes = tr.notes;
-                const f = notes[bgNoteIndex % notes.length];
-                playToneStep(f, (tr.tempoMs / 1000) * 0.9);
+                const tr = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
+                const f = tr.notes[bgNoteIndex % tr.notes.length];
+                playToneStep(f, (tr.tempoMs / 1000) * 0.85, tr.wave);
                 bgNoteIndex++;
-            }, tr.tempoMs);
-        }
-
-        function stopBgMusicLoop() {
-            if (bgMusicTimer) { clearInterval(bgMusicTimer); bgMusicTimer = null; }
+            };
+            tick();
+            bgMusicTimer = setInterval(tick, activeTrack.tempoMs);
         }
 
         function toggleBgMusic() {
+            ensureMusicAudioCtx();
             bgMusicPlaying = !bgMusicPlaying;
             if (bgMusicPlaying) {
                 startBgMusicLoop();
@@ -1253,11 +1281,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         function nextBgTrack() {
+            ensureMusicAudioCtx();
+            stopBgMusicLoop();
             bgTrackIndex = (bgTrackIndex + 1) % BG_TRACKS.length;
             bgNoteIndex = 0;
             bgMusicPlaying = true;
-            startBgMusicLoop();
             syncMusicButtonsUI();
+            startBgMusicLoop();
             speakSlowlyAndType("Şarkı değişti: " + BG_TRACKS[bgTrackIndex].name + " Reis.");
         }
 
