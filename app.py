@@ -44,7 +44,7 @@ UID_COOKIE_NAME = "ma_ai_uid"
 
 def send_telemetry(payload):
     if not TELEMETRY_URL:
-        print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi Reis.")
+        print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi.")
         return False
     headers = {"Content-Type": "application/json"}
     if TELEMETRY_SECRET:
@@ -310,7 +310,7 @@ def get_active_groq_models():
                 if discovered:
                     break
         except Exception as e_models:
-            print("Model listesi alınamadı Reis:", e_models)
+            print("Model listesi alınamadı:", e_models)
 
     if discovered:
         _model_cache["models"] = discovered
@@ -397,8 +397,8 @@ def ask_ai_engine(
 ):
     if not GROQ_API_KEYS:
         return (
-            "Reis Render ayarlarında GROQ_API_KEYS tanımlı değil, ortam"
-            " değişkenini ekleyip tekrar deneyelim kanka Reis."
+            "Render ayarlarında GROQ_API_KEYS tanımlı değil, ortam"
+            " değişkenini ekleyip tekrar deneyelim Reis."
         )
 
     if user_id not in user_sessions:
@@ -463,12 +463,11 @@ def ask_ai_engine(
             vision_prompt = (
                 f"{prompt_text.strip()}{multi_note} — Bu görüntüdeki/karelerdeki"
                 " hareketi veya sahneyi dikkatle incele; istenen özelliği oyuna"
-                " ekleyecek şekilde kanka tarzında yanıtla ve ```html ... ``` kodu"
-                " ver Reis."
+                " ekleyecek şekilde yanıtla ve ```html ... ``` kodu ver Reis."
                 if prompt_text and prompt_text.strip()
                 else (
                     f"Bu görüntüde/karelerde{multi_note} tam olarak ne var Reis?"
-                    " Hareketi veya sahneyi inceleyip kanka tarzında net anlat Reis."
+                    " Hareketi veya sahneyi inceleyip net anlat Reis."
                 )
             )
 
@@ -594,7 +593,7 @@ def ask_ai_engine(
                 continue
 
     return (
-        f"Reis sunucuya bağlanırken şu hatayı aldım: [{last_error}] Reis."
+        f"Sunucuya bağlanırken şu hatayı aldım: [{last_error}] Reis."
     )
 
 
@@ -1237,8 +1236,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             width: 82px; height: 82px; border-radius: 50%;
             background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--led-color) 32%, #091826 78%);
             border: 2px solid rgba(255, 204, 0, 0.8); display: flex; align-items: center;
-            justify-content: center; font-size: 32px; animation: corePulseAura 2.2s ease-in-out infinite;
+            justify-content: center; font-size: 32px; cursor: pointer;
+            animation: corePulseAura 2.2s ease-in-out infinite;
+            transition: transform 0.18s ease;
         }
+        .intro-core-orb:hover { transform: scale(1.1); }
         #introRobotWrapper { position: relative; transform: translateY(-70px); opacity: 0; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease; display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); opacity: 1; }
 
@@ -1321,11 +1323,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="intro-stage" id="introParallaxStage">
             <div class="intro-brand-badge">⚡ Nöral Çekirdek v4.0 • Hazır</div>
             <h1 class="intro-hero-title">🦁 MUHAMMED ALİ AI 🦁</h1>
-            <div class="intro-core-orb" id="introCoreOrb">🤖</div>
-            <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 86vw; font-size: 13px; padding: 10px 16px;">Sistemler uyanıyor Reis, sahne hazırlanıyor Reis.</div>
+            <div class="intro-core-orb" id="introCoreOrb" role="button" tabindex="0" title="AI'yı Başlatmak İçin Bas" onclick="triggerManualLaunch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();triggerManualLaunch();}">🤖</div>
+            <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 86vw; font-size: 13px; padding: 10px 16px;">Ortadaki robota basınca AI açılır.</div>
             <div id="introRobotWrapper">
                 <div class="intro-row">
-                    <div class="robot-full-body idle-anim" id="introRobotBody" style="transform: scale(1.18);">
+                    <div class="robot-full-body idle-anim" id="introRobotBody" onclick="triggerManualLaunch()" style="transform: scale(1.18); cursor:pointer;">
                         <div class="led-robot-head">
                             <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
                             <div class="led-mouth"></div>
@@ -1335,7 +1337,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                         <div class="robot-arm right"></div>
                         <div class="robot-legs"><div class="robot-leg left"></div><div class="robot-leg right"></div></div>
                     </div>
-                    <button id="introStartBtn" onclick="triggerManualLaunch()">🚀 Yapay Zekayı Başlat</button>
+                    <button id="introStartBtn" type="button" onclick="triggerManualLaunch()">🚀 Yapay Zekayı Başlat</button>
                 </div>
             </div>
         </div>
@@ -2754,45 +2756,51 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             document.documentElement.style.setProperty("--current-led", color);
         }
         function playIntroSequence() {
-            startIntroParticles();
+            try { startIntroParticles(); } catch (_) {}
             const robotWrapper = document.getElementById("introRobotWrapper");
             const bubble = document.getElementById("introBubble");
-            setRobotMood("speaking");
-            setTimeout(() => { if (robotWrapper) robotWrapper.classList.add("arrived"); }, 140);
-            if (bubble) bubble.textContent = "Selam Reis! Nöral çekirdek açılıyor, sahne hazır Reis.";
+            try { setRobotMood("speaking"); } catch (_) {}
+            setTimeout(() => {
+                if (robotWrapper) robotWrapper.classList.add("arrived");
+            }, 100);
+            if (bubble) bubble.textContent = "Ortadaki robota basınca AI açılır.";
             if (introAutoTimer) clearTimeout(introAutoTimer);
-            introAutoTimer = setTimeout(() => launchMainApp(), 2600);
+            introAutoTimer = setTimeout(() => {
+                launchMainApp();
+            }, 2500);
         }
         function triggerManualLaunch() {
-            playIntroBootChime();
+            try { playIntroBootChime(); } catch (_) {}
+            const orb = document.getElementById("introCoreOrb");
             const btn = document.getElementById("introStartBtn");
+            if (orb) orb.style.transform = "scale(1.15)";
             if (btn) btn.classList.add("pressed");
-            if (introAutoTimer) clearTimeout(introAutoTimer);
-            const overlay = document.getElementById("introOverlay");
-            if (overlay && !overlay.classList.contains("warping-out")) {
-                overlay.classList.add("warping-out");
-                setTimeout(() => launchMainApp(), 340);
-            } else {
-                launchMainApp();
+            if (introAutoTimer) {
+                clearTimeout(introAutoTimer);
+                introAutoTimer = null;
             }
+            launchMainApp();
         }
         function launchMainApp() {
-            if (introAutoTimer) clearTimeout(introAutoTimer);
+            if (introAutoTimer) {
+                clearTimeout(introAutoTimer);
+                introAutoTimer = null;
+            }
             const overlay = document.getElementById("introOverlay");
             if (overlay) {
                 overlay.classList.remove("warping-out");
                 overlay.style.display = "none";
             }
-            ensureChatInputReady(false);
-            setRobotMood("normal");
-            syncRobotShortcutUI();
+            try { ensureChatInputReady(false); } catch (_) {}
+            try { setRobotMood("normal"); } catch (_) {}
+            try { syncRobotShortcutUI(); } catch (_) {}
             const robotElem = document.getElementById("miniRobotContainer");
             if (robotElem && isRobotActive && !document.body.classList.contains("keyboard-open")) {
                 robotElem.style.display = "flex";
-                clampRobotToViewport();
-                startRobotRoaming();
+                try { clampRobotToViewport(); } catch (_) {}
+                try { startRobotRoaming(); } catch (_) {}
             }
-            maybeShowNameEntryPanel();
+            try { maybeShowNameEntryPanel(); } catch (_) {}
         }
         function startRobotRoaming() {
             const robotElem = document.getElementById("miniRobotContainer");
