@@ -1,14 +1,11 @@
-import base64
-from datetime import datetime
 import json
 import os
 import time
 import uuid
-
+from datetime import datetime
 from flask import (
     Flask,
     jsonify,
-    make_response,
     render_template_string,
     request,
     send_from_directory,
@@ -44,225 +41,194 @@ UID_COOKIE_NAME = "ma_ai_uid"
 
 
 def send_telemetry(payload):
-  if not TELEMETRY_URL:
-    print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi Reis.")
-    return False
-  headers = {"Content-Type": "application/json"}
-  if TELEMETRY_SECRET:
-    headers["X-Telemetry-Secret"] = TELEMETRY_SECRET
-  try:
-    resp = requests.post(TELEMETRY_URL, json=payload, headers=headers, timeout=8)
-    print(
-        f"Telemetri [{payload.get('event')}] -> {TELEMETRY_URL} | Durum:"
-        f" {resp.status_code}"
-    )
-    if resp.status_code != 200:
-      print("Telemetri yanıtı:", resp.text[:250])
-    return resp.status_code == 200
-  except Exception as e:
-    print("Telemetri gönderim hatası:", e)
-    return False
+    if not TELEMETRY_URL:
+        print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi Reis.")
+        return False
+    headers = {"Content-Type": "application/json"}
+    if TELEMETRY_SECRET:
+        headers["X-Telemetry-Secret"] = TELEMETRY_SECRET
+    try:
+        resp = requests.post(TELEMETRY_URL, json=payload, headers=headers, timeout=8)
+        print(
+            f"Telemetri [{payload.get('event')}] -> {TELEMETRY_URL} | Durum:"
+            f" {resp.status_code}"
+        )
+        if resp.status_code != 200:
+            print("Telemetri yanıtı:", resp.text[:250])
+        return resp.status_code == 200
+    except Exception as e:
+        print("Telemetri gönderim hatası:", e)
+        return False
 
 
 def _clean_uid(raw_uid):
-  if not raw_uid:
-    return None
-  cleaned = secure_filename(str(raw_uid).strip())
-  if len(cleaned) < 8 or len(cleaned) > 64:
-    return None
-  return cleaned
+    if not raw_uid:
+        return None
+    cleaned = secure_filename(str(raw_uid).strip())
+    if len(cleaned) < 8 or len(cleaned) > 64:
+        return None
+    return cleaned
 
 
 def _get_uid():
-  req_uid = _clean_uid(request.headers.get("X-Client-Id"))
-  if not req_uid and request.is_json:
-    try:
-      req_uid = _clean_uid((request.json or {}).get("client_uid"))
-    except Exception:
-      req_uid = None
-  if not req_uid:
-    req_uid = _clean_uid(request.args.get("client_uid"))
-  if not req_uid:
-    req_uid = _clean_uid(request.cookies.get(UID_COOKIE_NAME))
+    req_uid = _clean_uid(request.headers.get("X-Client-Id"))
+    if not req_uid and request.is_json:
+        try:
+            req_uid = _clean_uid((request.json or {}).get("client_uid"))
+        except Exception:
+            req_uid = None
+    if not req_uid:
+        req_uid = _clean_uid(request.args.get("client_uid"))
+    if not req_uid:
+        req_uid = _clean_uid(request.cookies.get(UID_COOKIE_NAME))
 
-  uid = req_uid or _clean_uid(session.get("user_id"))
-  if not uid:
-    uid = uuid.uuid4().hex
-  session["user_id"] = uid
-  if uid not in user_sessions:
-    user_sessions[uid] = []
-  return uid
-
-
-def is_user_banned(uid):
-  if not TELEMETRY_URL:
-    return False
-  base_url = TELEMETRY_URL.split("/api/ingest")[0].rstrip("/")
-  headers = {}
-  if TELEMETRY_SECRET:
-    headers["X-Telemetry-Secret"] = TELEMETRY_SECRET
-
-  candidate_uids = []
-  for u in [
-      uid,
-      _clean_uid(request.headers.get("X-Client-Id")),
-      _clean_uid(request.cookies.get(UID_COOKIE_NAME)),
-      _clean_uid(session.get("user_id")),
-  ]:
-    if u and u not in candidate_uids:
-      candidate_uids.append(u)
-
-  for cid in candidate_uids:
-    check_url = f"{base_url}/api/check-ban/{cid}"
-    try:
-      resp = requests.get(check_url, headers=headers, timeout=5)
-      if resp.status_code == 200 and bool(
-          (resp.json() or {}).get("banned", False)
-      ):
-        return True
-    except Exception as e:
-      print("Ban kontrol hatası:", e)
-  return False
+    uid = req_uid or _clean_uid(session.get("user_id"))
+    if not uid:
+        uid = uuid.uuid4().hex
+    session["user_id"] = uid
+    if uid not in user_sessions:
+        user_sessions[uid] = []
+    return uid
 
 
 def _get_user_chats_dir(uid=None):
-  target_uid = _clean_uid(uid) or _get_uid()
-  user_dir = os.path.join(CHATS_ROOT, target_uid)
-  os.makedirs(user_dir, exist_ok=True)
-  return user_dir
+    target_uid = _clean_uid(uid) or _get_uid()
+    user_dir = os.path.join(CHATS_ROOT, target_uid)
+    os.makedirs(user_dir, exist_ok=True)
+    return user_dir
 
 
 def _get_user_uploads_dir(uid=None):
-  target_uid = _clean_uid(uid) or _get_uid()
-  user_dir = os.path.join(UPLOAD_ROOT, target_uid)
-  os.makedirs(user_dir, exist_ok=True)
-  return user_dir
+    target_uid = _clean_uid(uid) or _get_uid()
+    user_dir = os.path.join(UPLOAD_ROOT, target_uid)
+    os.makedirs(user_dir, exist_ok=True)
+    return user_dir
 
 
 def _get_user_knowledge_path(uid=None):
-  target_uid = _clean_uid(uid) or _get_uid()
-  user_dir = os.path.join(CHATS_ROOT, target_uid)
-  os.makedirs(user_dir, exist_ok=True)
-  return os.path.join(user_dir, "custom_knowledge.json")
+    target_uid = _clean_uid(uid) or _get_uid()
+    user_dir = os.path.join(CHATS_ROOT, target_uid)
+    os.makedirs(user_dir, exist_ok=True)
+    return os.path.join(user_dir, "custom_knowledge.json")
 
 
 def load_custom_knowledge(uid=None):
-  path = _get_user_knowledge_path(uid)
-  if not os.path.exists(path):
+    path = _get_user_knowledge_path(uid)
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            return [str(x).strip() for x in data if str(x).strip()]
+    except Exception:
+        pass
     return []
-  try:
-    with open(path, "r", encoding="utf-8") as f:
-      data = json.load(f)
-    if isinstance(data, list):
-      return [str(x).strip() for x in data if str(x).strip()]
-  except Exception:
-    pass
-  return []
 
 
 def save_custom_knowledge(items, uid=None):
-  path = _get_user_knowledge_path(uid)
-  cleaned = []
-  for item in items or []:
-    t = str(item).strip()
-    if t:
-      cleaned.append(t[:400])
-  with open(path, "w", encoding="utf-8") as f:
-    json.dump(cleaned[-50:], f, ensure_ascii=False, indent=2)
-  return cleaned[-50:]
+    path = _get_user_knowledge_path(uid)
+    cleaned = []
+    for item in items or []:
+        t = str(item).strip()
+        if t:
+            cleaned.append(t[:400])
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(cleaned[-50:], f, ensure_ascii=False, indent=2)
+    return cleaned[-50:]
 
 
 def get_system_persona(coding_mode=False, custom_knowledge=None, user_profile=None):
-  now_str = datetime.now().strftime("%d.%m.%Y saat %H:%M")
-  full_name = ""
-  if isinstance(user_profile, dict):
-    full_name = f"{user_profile.get('first_name', '')} {user_profile.get('last_name', '')}".strip()
-  user_line = (
-      f" Şu an seninle konuşan kişinin adı soyadı: {full_name}."
-      if full_name
-      else ""
-  )
-  base_rules = (
-      f"Sen Muhammet Ali'nin en yakın mahalle kankası ve dostusun. Tarih:"
-      f" {now_str}.{user_line} Seni yapan ve geliştiren kişi Muhammed Ali'dir;"
-      " sana 'Seni kim yaptı?' veya benzeri bir soru sorulursa kesinlikle"
-      " OpenAI, Meta, Google veya başka bir şirket deme; 'Beni Muhammed Ali"
-      " yaptı' şeklinde cevap ver. KESİNLİKLE sadece Türkçe konuş. Asla"
-      ' İngilizce, asla resmi konuşma! Asla "canım", "bebeğim", "tatlım",'
-      ' "sevgilim", "hayatım" gibi laflar KULLANMA! Erkekçe, delikanlıca,'
-      " samimi tam mahalle kankası ağzıyla konuş. Sadece kullanıcının"
-      " söylediğini tekrarlama! Kullanıcının mesajını önce dikkatle çöz: yazım"
-      " hatalı, devrik, eksik veya 'şunu yap / onu değiştir / düzelt / bunu"
-      " oyuna ekle' gibi kısa ifadeler olsa bile sohbet geçmişindeki"
-      " konudan ne istediğini tam anla ve doğrudan amacına uygun yanıt ver."
-      " Anlamadığın yer olursa lafı gevelemeden neyi kastettiğini net"
-      " yakalayıp çözüm sun. Her cümlenin sonunda KESİNLİKLE 'Reis'"
-      " kelimesini kullan."
-  )
-  add_to_game_rule = (
-      " Kullanıcı 'bunu oyuna ekle', 'şu hareketi ekle', 'yerde yuvarlanma /"
-      " yuvarlanma / zıplama / kaçma / kovalamaca ekle' veya video/kare"
-      " gönderip oyuna ekleme isterse, mevcut sahneyi/oyunu bozmadan veya"
-      " sıfırlamadan istenen hareketi/mekaniği (örneğin tuşa basınca yerde"
-      " yuvarlanma animasyonu ve kısa süreli hız/kaçınma etkisi) oyuna"
-      " entegre edilmiş eksiksiz ve çalışır tek dosyalık TAM KODU ```html ... ```"
-      " bloğu içinde ver."
-  )
-  if coding_mode:
-    persona = (
-        base_rules
-        + add_to_game_rule
-        + " Şu an ÜSTÜN KODLAMA MODUNDASIN: Oyuncu kontrollü (WASD / yön"
-        " tuşları + mobil dokunmatik butonlar), kovalamaca/etkileşim"
-        " mekaniği olan, ışık/gölge/derinlik ve 3D sahne (Three.js CDN veya"
-        " detaylı 3D perspektif/derinlikli sahne) barındıran, tam ve"
-        " hatasız çalışan tek dosyalık kodlar üret. Asla sadece iki kare kutu,"
-        " düz çizgi veya sadece şerit kaydıran basit kod yazma. Yol"
-        " istendiğinde yol zemini, kenarlıklar, çevre objeleri, kamera"
-        " takibi ve hareketli karakter/araç/takipçi sistemini birlikte kur."
-        " Hata düzeltmesi veya geliştirme istendiğinde hatanın sebebini tek"
-        " cümlede net söyle ve doğrudan hatası giderilmiş, eksiksiz, çalışır"
-        " TAM KODU ```html ... ``` bloğu içinde ver. Kodu kesinlikle yarım"
-        " bırakma veya kesme."
+    now_str = datetime.now().strftime("%d.%m.%Y saat %H:%M")
+    full_name = ""
+    if isinstance(user_profile, dict):
+        full_name = f"{user_profile.get('first_name', '')} {user_profile.get('last_name', '')}".strip()
+    user_line = (
+        f" Şu an seninle konuşan kişinin adı soyadı: {full_name}."
+        if full_name
+        else ""
     )
-  else:
-    persona = (
-        base_rules
-        + add_to_game_rule
-        + " Kullanıcı fotoğraf veya videodan alınan kare gönderdiyse çok"
-        " dikkatli incele ve ne olduğunu kanka tarzında anlat. Kullanıcının"
-        " kısa veya bağlama bağlı mesajlarını önceki mesajlarla birleştirip"
-        " tam anlayarak cevapla. Kod istenirse, bir şey 'oyuna ekle' denirse"
-        " veya hata düzeltmesi sorulursa doğrudan düzeltilmiş tam kodu"
-        " ```html ... ``` veya ``` dil ... ``` bloğunda ver. Cevapların kısa,"
-        " net ve doğal olsun."
+    base_rules = (
+        f"Sen Muhammet Ali'nin en yakın mahalle kankası ve dostusun. Tarih:"
+        f" {now_str}.{user_line} Seni yapan ve geliştiren kişi Muhammed Ali'dir;"
+        " sana 'Seni kim yaptı?' veya benzeri bir soru sorulursa kesinlikle"
+        " OpenAI, Meta, Google veya başka bir şirket deme; 'Beni Muhammed Ali"
+        " yaptı' şeklinde cevap ver. KESİNLİKLE sadece Türkçe konuş. Asla"
+        ' İngilizce, asla resmi konuşma! Asla "canım", "bebeğim", "tatlım",'
+        ' "sevgilim", "hayatım" gibi laflar KULLANMA! Erkekçe, delikanlıca,'
+        " samimi tam mahalle kankası ağzıyla konuş. Sadece kullanıcının"
+        " söylediğini tekrarlama! Kullanıcının mesajını önce dikkatle çöz: yazım"
+        " hatalı, devrik, eksik veya 'şunu yap / onu değiştir / düzelt / bunu"
+        " oyuna ekle' gibi kısa ifadeler olsa bile sohbet geçmişindeki"
+        " konudan ne istediğini tam anla ve doğrudan amacına uygun yanıt ver."
+        " Anlamadığın yer olursa lafı gevelemeden neyi kastettiğini net"
+        " yakalayıp çözüm sun. Her cümlenin sonunda KESİNLİKLE 'Reis'"
+        " kelimesini kullan."
     )
+    add_to_game_rule = (
+        " Kullanıcı 'bunu oyuna ekle', 'şu hareketi ekle', 'yerde yuvarlanma /"
+        " yuvarlanma / zıplama / kaçma / kovalamaca ekle' veya video/kare"
+        " gönderip oyuna ekleme isterse, mevcut sahneyi/oyunu bozmadan veya"
+        " sıfırlamadan istenen hareketi/mekaniği (örneğin tuşa basınca yerde"
+        " yuvarlanma animasyonu ve kısa süreli hız/kaçınma etkisi) oyuna"
+        " entegre edilmiş eksiksiz ve çalışır tek dosyalık TAM KODU ```html ... ```"
+        " bloğu içinde ver."
+    )
+    if coding_mode:
+        persona = (
+            base_rules
+            + add_to_game_rule
+            + " Şu an ÜSTÜN KODLAMA MODUNDASIN: Oyuncu kontrollü (WASD / yön"
+            " tuşları + mobil dokunmatik butonlar), kovalamaca/etkileşim"
+            " mekaniği olan, ışık/gölge/derinlik ve 3D sahne (Three.js CDN veya"
+            " detaylı 3D perspektif/derinlikli sahne) barındıran, tam ve"
+            " hatasız çalışan tek dosyalık kodlar üret. Asla sadece iki kare kutu,"
+            " düz çizgi veya sadece şerit kaydıran basit kod yazma. Yol"
+            " istendiğinde yol zemini, kenarlıklar, çevre objeleri, kamera"
+            " takibi ve hareketli karakter/araç/takipçi sistemini birlikte kur."
+            " Hata düzeltmesi veya geliştirme istendiğinde hatanın sebebini tek"
+            " cümlede net söyle ve doğrudan hatası giderilmiş, eksiksiz, çalışır"
+            " TAM KODU ```html ... ``` bloğu içinde ver. Kodu kesinlikle yarım"
+            " bırakma veya kesme."
+        )
+    else:
+        persona = (
+            base_rules
+            + add_to_game_rule
+            + " Kullanıcı fotoğraf veya videodan alınan kare gönderdiyse çok"
+            " dikkatli incele ve ne olduğunu kanka tarzında anlat. Kullanıcının"
+            " kısa veya bağlama bağlı mesajlarını önceki mesajlarla birleştirip"
+            " tam anlayarak cevapla. Kod istenirse, bir şey 'oyuna ekle' denirse"
+            " veya hata düzeltmesi sorulursa doğrudan düzeltilmiş tam kodu"
+            " ```html ... ``` veya ``` dil ... ``` bloğunda ver. Cevapların kısa,"
+            " net ve doğal olsun."
+        )
 
-  if custom_knowledge:
-    formatted_items = "\n".join(
-        f"- {item}" for item in custom_knowledge[-25:]
-    )
-    persona += (
-        "\n\n[ZORUNLU ÖZEL TALİMATLAR & KALICI HAFIZA]\n"
-        "Muhammet Ali aşağıdaki kuralları ve bilgileri özellikle ekledi. Her"
-        " yanıtında bunları kesinlikle uygula:\n"
-        + formatted_items
-    )
+    if custom_knowledge:
+        formatted_items = "\n".join(
+            f"- {item}" for item in custom_knowledge[-25:]
+        )
+        persona += (
+            "\n\n[ZORUNLU ÖZEL TALİMATLAR & KALICI HAFIZA]\n"
+            "Muhammet Ali aşağıdaki kuralları ve bilgileri özellikle ekledi. Her"
+            " yanıtında bunları kesinlikle uygula:\n"
+            + formatted_items
+        )
 
-  return persona
+    return persona
 
 
 def build_game_roll_fallback_code(prompt_text=""):
-  p_low = (prompt_text or "").lower()
-  is_roll = any(
-      k in p_low for k in ["yuvarlan", "yerde", "kaç", "roll", "dodge", "takla"]
-  )
-  title_txt = (
-      "Yerde Yuvarlanma & Kaçınma Oyunu"
-      if is_roll
-      else "Oyuna Yeni Hareket Eklendi"
-  )
-  return f"""```html
+    p_low = (prompt_text or "").lower()
+    is_roll = any(
+        k in p_low for k in ["yuvarlan", "yerde", "kaç", "roll", "dodge", "takla"]
+    )
+    title_txt = (
+        "Yerde Yuvarlanma & Kaçınma Oyunu"
+        if is_roll
+        else "Oyuna Yeni Hareket Eklendi"
+    )
+    return f"""```html
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -376,106 +342,106 @@ loop();
 
 
 def get_active_groq_models():
-  now = time.time()
-  if _model_cache["models"] and (now - _model_cache["fetched_at"]) < 600:
-    return _model_cache["models"]
+    now = time.time()
+    if _model_cache["models"] and (now - _model_cache["fetched_at"]) < 600:
+        return _model_cache["models"]
 
-  if not GROQ_API_KEYS:
-    return []
+    if not GROQ_API_KEYS:
+        return []
 
-  discovered = []
-  for api_key in GROQ_API_KEYS:
-    try:
-      resp = requests.get(
-          "https://api.groq.com/openai/v1/models",
-          headers={
-              "Authorization": f"Bearer {api_key}",
-              "Content-Type": "application/json",
-          },
-          timeout=10,
-      )
-      if resp.status_code == 200:
-        for item in resp.json().get("data", []):
-          mid = item.get("id")
-          if mid and mid not in discovered:
-            discovered.append(mid)
-        if discovered:
-          break
-    except Exception as e_models:
-      print("Model listesi alınamadı Reis:", e_models)
+    discovered = []
+    for api_key in GROQ_API_KEYS:
+        try:
+            resp = requests.get(
+                "https://api.groq.com/openai/v1/models",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                timeout=10,
+            )
+            if resp.status_code == 200:
+                for item in resp.json().get("data", []):
+                    mid = item.get("id")
+                    if mid and mid not in discovered:
+                        discovered.append(mid)
+                if discovered:
+                    break
+        except Exception as e_models:
+            print("Model listesi alınamadı Reis:", e_models)
 
-  if discovered:
-    _model_cache["models"] = discovered
-    _model_cache["fetched_at"] = now
-  return discovered
+    if discovered:
+        _model_cache["models"] = discovered
+        _model_cache["fetched_at"] = now
+    return discovered
 
 
 def make_default_title(user_msg, has_image=False):
-  clean = " ".join((user_msg or "").split())
-  if clean:
-    return clean[:36] + ("..." if len(clean) > 36 else "")
-  if has_image:
-    return "Görsel Sohbeti"
-  return "Yeni Sohbet"
+    clean = " ".join((user_msg or "").split())
+    if clean:
+        return clean[:36] + ("..." if len(clean) > 36 else "")
+    if has_image:
+        return "Görsel Sohbeti"
+    return "Yeni Sohbet"
 
 
 def save_chat_record(chat_file, title, messages_list, saved_images, uid=None):
-  chats_dir = _get_user_chats_dir(uid)
-  safe_name = secure_filename(chat_file) or f"{uuid.uuid4().hex[:8]}.json"
-  if not safe_name.endswith(".json"):
-    safe_name += ".json"
-  filepath = os.path.join(chats_dir, safe_name)
-  payload = {
-      "title": title or "Yeni Sohbet",
-      "updated_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
-      "messages": messages_list,
-      "saved_images": saved_images,
-  }
-  with open(filepath, "w", encoding="utf-8") as f:
-    json.dump(payload, f, ensure_ascii=False, indent=2)
-  return safe_name
+    chats_dir = _get_user_chats_dir(uid)
+    safe_name = secure_filename(chat_file) or f"{uuid.uuid4().hex[:8]}.json"
+    if not safe_name.endswith(".json"):
+        safe_name += ".json"
+    filepath = os.path.join(chats_dir, safe_name)
+    payload = {
+        "title": title or "Yeni Sohbet",
+        "updated_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "messages": messages_list,
+        "saved_images": saved_images,
+    }
+    with open(filepath, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    return safe_name
 
 
 def load_chat_record(chat_file, uid=None):
-  chats_dir = _get_user_chats_dir(uid)
-  safe_name = secure_filename(chat_file or "")
-  if not safe_name:
-    return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
-  filepath = os.path.join(chats_dir, safe_name)
-  if not os.path.exists(filepath):
-    return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
-  try:
-    with open(filepath, "r", encoding="utf-8") as f:
-      raw = json.load(f)
-  except Exception:
-    return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+    chats_dir = _get_user_chats_dir(uid)
+    safe_name = secure_filename(chat_file or "")
+    if not safe_name:
+        return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+    filepath = os.path.join(chats_dir, safe_name)
+    if not os.path.exists(filepath):
+        return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception:
+        return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
 
-  if isinstance(raw, list):
-    first_user = next(
-        (
-            m.get("text", "").split("<br>")[0]
+    if isinstance(raw, list):
+        first_user = next(
+            (
+                m.get("text", "").split("<br>")[0]
+                for m in raw
+                if isinstance(m, dict) and m.get("sender") == "user"
+            ),
+            "",
+        )
+        imgs = [
+            m.get("image_url")
             for m in raw
-            if isinstance(m, dict) and m.get("sender") == "user"
-        ),
-        "",
-    )
-    imgs = [
-        m.get("image_url")
-        for m in raw
-        if isinstance(m, dict) and m.get("image_url")
-    ]
-    return {
-        "title": make_default_title(first_user, bool(imgs)),
-        "messages": raw,
-        "saved_images": imgs,
-    }
-  if isinstance(raw, dict):
-    return {
-        "title": raw.get("title") or "Yeni Sohbet",
-        "messages": raw.get("messages") or [],
-        "saved_images": raw.get("saved_images") or [],
-    }
-  return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+            if isinstance(m, dict) and m.get("image_url")
+        ]
+        return {
+            "title": make_default_title(first_user, bool(imgs)),
+            "messages": raw,
+            "saved_images": imgs,
+        }
+    if isinstance(raw, dict):
+        return {
+            "title": raw.get("title") or "Yeni Sohbet",
+            "messages": raw.get("messages") or [],
+            "saved_images": raw.get("saved_images") or [],
+        }
+    return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
 
 
 def ask_ai_engine(
@@ -487,207 +453,428 @@ def ask_ai_engine(
     user_profile=None,
     extra_images=None,
 ):
-  if not GROQ_API_KEYS:
-    return (
-        "Reis Render ayarlarında GROQ_API_KEYS tanımlı değil, ortam"
-        " değişkenini ekleyip tekrar deneyelim kanka Reis."
-    )
-
-  if user_id not in user_sessions:
-    user_sessions[user_id] = []
-
-  custom_knowledge = load_custom_knowledge(user_id)
-  persona = get_system_persona(
-      coding_mode=coding_mode,
-      custom_knowledge=custom_knowledge,
-      user_profile=user_profile,
-  )
-  history_list = user_sessions[user_id]
-  messages = [{"role": "system", "content": persona}]
-
-  if saved_images:
-    img_names = [os.path.basename(u) for u in saved_images[-5:]]
-    messages.append({
-        "role": "system",
-        "content": (
-            "Bu sohbette daha önce kaydedilmiş görseller bulunuyor:"
-            f" {', '.join(img_names)}. Kullanıcı geçmiş görsellerden bahsederse"
-            " bunu dikkate al Reis."
-        ),
-    })
-
-  for h in history_list[-10:]:
-    role = "user" if h.get("sender") == "user" else "assistant"
-    raw_txt = str(h.get("text", ""))
-    clean_text = raw_txt.split("<br>")[0].strip()
-    if clean_text and clean_text != "[Görsel Gönderildi]":
-      limit = 1600 if coding_mode else 950
-      if len(clean_text) > limit:
-        clean_text = clean_text[:limit] + "... [kısaltıldı]"
-      messages.append({"role": role, "content": clean_text})
-
-  url = "https://api.groq.com/openai/v1/chat/completions"
-  last_error = "Bilinmeyen hata"
-  active_models = get_active_groq_models()
-
-  all_imgs = []
-  if image_data:
-    all_imgs.append(image_data)
-  if isinstance(extra_images, list):
-    for item in extra_images:
-      if item and item not in all_imgs:
-        all_imgs.append(item)
-
-  if all_imgs:
-    try:
-      formatted_imgs = []
-      for raw_img in all_imgs[:4]:
-        if raw_img.startswith("data:image"):
-          formatted_imgs.append(raw_img)
-        else:
-          formatted_imgs.append(f"data:image/jpeg;base64,{raw_img}")
-
-      multi_note = (
-          f" ({len(formatted_imgs)} görsel/kare birlikte gönderildi)"
-          if len(formatted_imgs) > 1
-          else ""
-      )
-      vision_prompt = (
-          f"{prompt_text.strip()}{multi_note} — Bu görüntüdeki/karelerdeki"
-          " hareketi veya sahneyi dikkatle incele; istenen özelliği oyuna"
-          " ekleyecek şekilde kanka tarzında yanıtla ve ```html ... ``` kodu"
-          " ver Reis."
-          if prompt_text and prompt_text.strip()
-          else (
-              f"Bu görüntüde/karelerde{multi_note} tam olarak ne var Reis?"
-              " Hareketi veya sahneyi inceleyip kanka tarzında net anlat Reis."
-          )
-      )
-
-      content_blocks = [{"type": "text", "text": vision_prompt}]
-      for f_img in formatted_imgs:
-        content_blocks.append(
-            {"type": "image_url", "image_url": {"url": f_img}}
+    if not GROQ_API_KEYS:
+        return (
+            "Reis Render ayarlarında GROQ_API_KEYS tanımlı değil, ortam"
+            " değişkenini ekleyip tekrar deneyelim kanka Reis."
         )
 
-      vision_messages = [
-          {"role": "system", "content": persona},
-          {"role": "user", "content": content_blocks},
-      ]
+    if user_id not in user_sessions:
+        user_sessions[user_id] = []
 
-      preferred_vision = [
-          m
-          for m in active_models
-          if any(
-              k in m.lower()
-              for k in ["vision", "scout", "maverick", "vl", "omni", "4o"]
-          )
-      ]
-      v_candidates = preferred_vision + [
-          m for m in active_models if m not in preferred_vision
-      ]
+    custom_knowledge = load_custom_knowledge(user_id)
+    persona = get_system_persona(
+        coding_mode=coding_mode,
+        custom_knowledge=custom_knowledge,
+        user_profile=user_profile,
+    )
+    history_list = user_sessions[user_id]
+    messages = [{"role": "system", "content": persona}]
 
-      for api_key in GROQ_API_KEYS:
+    if saved_images:
+        img_names = [os.path.basename(u) for u in saved_images[-5:]]
+        messages.append({
+            "role": "system",
+            "content": (
+                "Bu sohbette daha önce kaydedilmiş görseller bulunuyor:"
+                f" {', '.join(img_names)}. Kullanıcı geçmiş görsellerden bahsederse"
+                " bunu dikkate al Reis."
+            ),
+        })
+
+    for h in history_list[-10:]:
+        role = "user" if h.get("sender") == "user" else "assistant"
+        raw_txt = str(h.get("text", ""))
+        clean_text = raw_txt.split("<br>")[0].strip()
+        if clean_text and clean_text != "[Görsel Gönderildi]":
+            limit = 1600 if coding_mode else 950
+            if len(clean_text) > limit:
+                clean_text = clean_text[:limit] + "... [kısaltıldı]"
+            messages.append({"role": role, "content": clean_text})
+
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    last_error = "Bilinmeyen hata"
+    active_models = get_active_groq_models()
+
+    all_imgs = []
+    if image_data:
+        all_imgs.append(image_data)
+    if isinstance(extra_images, list):
+        for item in extra_images:
+            if item and item not in all_imgs:
+                all_imgs.append(item)
+
+    if all_imgs:
+        try:
+            formatted_imgs = []
+            for raw_img in all_imgs[:4]:
+                if raw_img.startswith("data:image"):
+                    formatted_imgs.append(raw_img)
+                else:
+                    formatted_imgs.append(f"data:image/jpeg;base64,{raw_img}")
+
+            multi_note = (
+                f" ({len(formatted_imgs)} görsel/kare birlikte gönderildi)"
+                if len(formatted_imgs) > 1
+                else ""
+            )
+            vision_prompt = (
+                f"{prompt_text.strip()}{multi_note} — Bu görüntüdeki/karelerdeki"
+                " hareketi veya sahneyi dikkatle incele; istenen özelliği oyuna"
+                " ekleyecek şekilde kanka tarzında yanıtla ve ```html ... ``` kodu"
+                " ver Reis."
+                if prompt_text and prompt_text.strip()
+                else (
+                    f"Bu görüntüde/karelerde{multi_note} tam olarak ne var Reis?"
+                    " Hareketi veya sahneyi inceleyip kanka tarzında net anlat Reis."
+                )
+            )
+
+            content_blocks = [{"type": "text", "text": vision_prompt}]
+            for f_img in formatted_imgs:
+                content_blocks.append(
+                    {"type": "image_url", "image_url": {"url": f_img}}
+                )
+
+            vision_messages = [
+                {"role": "system", "content": persona},
+                {"role": "user", "content": content_blocks},
+            ]
+
+            preferred_vision = [
+                m
+                for m in active_models
+                if any(
+                    k in m.lower()
+                    for k in ["vision", "scout", "maverick", "vl", "omni", "4o"]
+                )
+            ]
+            v_candidates = preferred_vision + [
+                m for m in active_models if m not in preferred_vision
+            ]
+
+            for api_key in GROQ_API_KEYS:
+                headers = {
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                }
+                for vm in v_candidates[:4]:
+                    try:
+                        payload = {
+                            "model": vm,
+                            "messages": vision_messages,
+                            "temperature": 0.3,
+                            "max_tokens": 2048 if coding_mode else 1024,
+                        }
+                        resp = requests.post(url, headers=headers, json=payload, timeout=25)
+                        if resp.status_code == 200:
+                            reply = (
+                                resp.json()
+                                .get("choices", [{}])[0]
+                                .get("message", {})
+                                .get("content", "")
+                                .strip()
+                            )
+                            if reply:
+                                if "reis" not in reply.lower():
+                                    reply += " Reis"
+                                if (
+                                    "oyuna ekle" in (prompt_text or "").lower()
+                                    or "yuvarlan" in (prompt_text or "").lower()
+                                ) and "```" not in reply:
+                                    reply += "\n\n" + build_game_roll_fallback_code(prompt_text)
+                                return reply
+                    except Exception as e_vis:
+                        last_error = str(e_vis)
+        except Exception as e_outer_vis:
+            last_error = str(e_outer_vis)
+
+        return (
+            "Gönderdiğin kareleri aldım ve hareket mekaniğini oyuna ekledim"
+            " Reis. Aşağıdaki Oynat tuşuna basıp test edebilirsin Reis.\n\n"
+            + build_game_roll_fallback_code(prompt_text or "yuvarlanma")
+        )
+
+    preferred_text = [
+        m
+        for m in active_models
+        if any(
+            k in m.lower()
+            for k in [
+                "gpt-oss",
+                "llama-3.3",
+                "llama-3.1",
+                "qwen",
+                "gemma",
+                "deepseek",
+            ]
+        )
+    ]
+    engine_pool = preferred_text + [
+        m for m in active_models if m not in preferred_text
+    ]
+    if not engine_pool:
+        engine_pool = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
+
+    text_p = prompt_text if prompt_text else "Naber Reis?"
+    if custom_knowledge:
+        text_p = (
+            f"{text_p}\n\n[Hatırlatma: Eklenen özel kurallara uy: "
+            + " | ".join(custom_knowledge[-10:])
+            + "]"
+        )
+    messages.append({"role": "user", "content": text_p})
+
+    for api_key in GROQ_API_KEYS:
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
-        for vm in v_candidates[:4]:
-          try:
-            payload = {
-                "model": vm,
-                "messages": vision_messages,
-                "temperature": 0.3,
-                "max_tokens": 2048 if coding_mode else 1024,
-            }
-            resp = requests.post(url, headers=headers, json=payload, timeout=25)
-            if resp.status_code == 200:
-              reply = (
-                  resp.json()
-                  .get("choices", [{}])[0]
-                  .get("message", {})
-                  .get("content", "")
-                  .strip()
-              )
-              if reply:
-                if "reis" not in reply.lower():
-                  reply += " Reis"
-                if (
-                    "oyuna ekle" in (prompt_text or "").lower()
-                    or "yuvarlan" in (prompt_text or "").lower()
-                ) and "```" not in reply:
-                  reply += "\n\n" + build_game_roll_fallback_code(prompt_text)
-                return reply
-          except Exception as e_vis:
-            last_error = str(e_vis)
-    except Exception as e_outer_vis:
-      last_error = str(e_outer_vis)
+        for model_name in engine_pool[:5]:
+            try:
+                payload = {
+                    "model": model_name,
+                    "messages": messages,
+                    "temperature": 0.15 if coding_mode else 0.55,
+                    "max_tokens": 4096 if coding_mode else 1500,
+                }
+                resp = requests.post(url, headers=headers, json=payload, timeout=25)
+                if resp.status_code == 200:
+                    reply = resp.json()["choices"][0]["message"]["content"].strip()
+                    if "reis" not in reply.lower():
+                        reply += " Reis"
+                    return reply
+                last_error = f"API Hatası ({resp.status_code}): {resp.text}"
+                print(last_error)
+            except Exception as e_err:
+                last_error = str(e_err)
+                print(f"Motor Bağlantı Hatası ({model_name}):", e_err)
+                continue
 
     return (
-        "Gönderdiğin kareleri aldım ve hareket mekaniğini oyuna ekledim"
-        " Reis. Aşağıdaki Oynat tuşuna basıp test edebilirsin Reis.\n\n"
-        + build_game_roll_fallback_code(prompt_text or "yuvarlanma")
+        f"Reis sunucuya bağlanırken şu hatayı aldım: [{last_error}] Reis."
     )
 
-  preferred_text = [
-      m
-      for m in active_models
-      if any(
-          k in m.lower()
-          for k in [
-              "gpt-oss",
-              "llama-3.3",
-              "llama-3.1",
-              "qwen",
-              "gemma",
-              "deepseek",
-          ]
-      )
-  ]
-  engine_pool = preferred_text + [
-      m for m in active_models if m not in preferred_text
-  ]
-  if not engine_pool:
-    engine_pool = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 
-  text_p = prompt_text if prompt_text else "Naber Reis?"
-  if custom_knowledge:
-    text_p = (
-        f"{text_p}\n\n[Hatırlatma: Eklenen özel kurallara uy: "
-        + " | ".join(custom_knowledge[-10:])
-        + "]"
+def _save_base64_image(raw_data_url, uid):
+    if not raw_data_url or not isinstance(raw_data_url, str):
+        return None
+    b64_part = raw_data_url.split(",", 1)[1] if "," in raw_data_url else raw_data_url
+    import base64
+    raw_bytes = base64.b64decode(b64_part)
+    fname = f"img_{uuid.uuid4().hex[:10]}.jpg"
+    fpath = os.path.join(_get_user_uploads_dir(uid), fname)
+    with open(fpath, "wb") as f:
+        f.write(raw_bytes)
+    return f"/uploads/{fname}"
+
+
+@app.route("/")
+def index():
+    _get_uid()
+    return render_template_string(HTML_TEMPLATE)
+
+
+@app.route("/onboard_user", methods=["POST"])
+def onboard_user_endpoint():
+    uid = _get_uid()
+    data = request.get_json(silent=True) or {}
+    first_name = str(data.get("first_name") or "").strip()[:40]
+    last_name = str(data.get("last_name") or "").strip()[:40]
+    if not first_name or not last_name:
+        return jsonify({"success": False, "error": "Ad ve soyad gerekli Reis."}), 400
+    profile = {"first_name": first_name, "last_name": last_name}
+    session["user_profile"] = profile
+    send_telemetry({"event": "onboard_user", "uid": uid, "profile": profile})
+    return jsonify({"success": True, "profile": profile})
+
+
+@app.route("/chat", methods=["POST"])
+def chat_endpoint():
+    uid = _get_uid()
+    data = request.get_json(silent=True) or {}
+    msg = (data.get("message") or "").strip()
+    coding_mode = bool(data.get("coding_mode", False))
+    image_data = data.get("image")
+    extra_images = data.get("extra_images") or []
+    user_profile = data.get("user_profile") or session.get("user_profile")
+
+    saved_img_url = None
+    saved_images = []
+    chat_file = secure_filename(str(data.get("chat_file") or ""))
+    if chat_file:
+        rec = load_chat_record(chat_file, uid)
+        saved_images = list(rec.get("saved_images") or [])
+
+    if image_data:
+        try:
+            saved_img_url = _save_base64_image(image_data, uid)
+            if saved_img_url and saved_img_url not in saved_images:
+                saved_images.append(saved_img_url)
+        except Exception:
+            saved_img_url = None
+
+    reply = ask_ai_engine(
+        uid,
+        msg,
+        image_data=image_data,
+        coding_mode=coding_mode,
+        saved_images=saved_images,
+        user_profile=user_profile,
+        extra_images=extra_images,
     )
-  messages.append({"role": "user", "content": text_p})
 
-  for api_key in GROQ_API_KEYS:
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
-    for model_name in engine_pool[:5]:
-      try:
-        payload = {
-            "model": model_name,
-            "messages": messages,
-            "temperature": 0.15 if coding_mode else 0.55,
-            "max_tokens": 4096 if coding_mode else 1500,
-        }
-        resp = requests.post(url, headers=headers, json=payload, timeout=25)
-        if resp.status_code == 200:
-          reply = resp.json()["choices"][0]["message"]["content"].strip()
-          if "reis" not in reply.lower():
-            reply += " Reis"
-          return reply
-        last_error = f"API Hatası ({resp.status_code}): {resp.text}"
-        print(last_error)
-      except Exception as e_err:
-        last_error = str(e_err)
-        print(f"Motor Bağlantı Hatası ({model_name}):", e_err)
-        continue
+    user_sessions[uid].append({"sender": "user", "text": msg or "[Görsel Gönderildi]"})
+    user_sessions[uid].append({"sender": "bot", "text": reply})
 
-  return (
-      f"Reis sunucuya bağlanırken şu hatayı aldım: [{last_error}] Reis."
-  )
+    rec = load_chat_record(chat_file, uid) if chat_file else {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+    title = rec.get("title") or "Yeni Sohbet"
+    if title == "Yeni Sohbet" and (msg or saved_img_url):
+        title = make_default_title(msg, bool(saved_img_url))
+
+    messages_list = list(rec.get("messages") or [])
+    messages_list.append({"sender": "user", "text": msg or "[Görsel Gönderildi]", "image_url": saved_img_url})
+    messages_list.append({"sender": "bot", "text": reply})
+    saved_name = save_chat_record(chat_file or f"{uuid.uuid4().hex[:10]}.json", title, messages_list, saved_images, uid)
+
+    return jsonify({
+        "response": reply,
+        "chat_file": saved_name,
+        "title": title,
+        "saved_images": saved_images,
+        "saved_image_url": saved_img_url,
+    })
+
+
+@app.route("/get_chats", methods=["GET"])
+def get_chats_endpoint():
+    uid = _get_uid()
+    chats_dir = _get_user_chats_dir(uid)
+    out = []
+    for fname in sorted(os.listdir(chats_dir), reverse=True):
+        if not fname.endswith(".json") or fname == "custom_knowledge.json":
+            continue
+        rec = load_chat_record(fname, uid)
+        out.append({
+            "file": fname,
+            "title": rec.get("title") or "Yeni Sohbet",
+            "image_count": len(rec.get("saved_images") or []),
+        })
+    return jsonify(out)
+
+
+@app.route("/get_chat/<path:filename>", methods=["GET"])
+def get_chat_endpoint(filename):
+    uid = _get_uid()
+    rec = load_chat_record(filename, uid)
+    return jsonify(rec)
+
+
+@app.route("/new_chat", methods=["POST"])
+def new_chat_endpoint():
+    uid = _get_uid()
+    fname = f"chat_{uuid.uuid4().hex[:10]}.json"
+    save_chat_record(fname, "Yeni Sohbet", [], [], uid)
+    return jsonify({"chat_file": fname, "title": "Yeni Sohbet"})
+
+
+@app.route("/rename_chat", methods=["POST"])
+def rename_chat_endpoint():
+    uid = _get_uid()
+    data = request.get_json(silent=True) or {}
+    fname = secure_filename(str(data.get("chat_file") or ""))
+    title = str(data.get("title") or "Yeni Sohbet").strip()[:45]
+    if not fname:
+        return jsonify({"success": False}), 400
+    rec = load_chat_record(fname, uid)
+    save_chat_record(fname, title, rec.get("messages") or [], rec.get("saved_images") or [], uid)
+    return jsonify({"success": True, "title": title})
+
+
+@app.route("/delete_chat", methods=["POST"])
+def delete_chat_endpoint():
+    uid = _get_uid()
+    data = request.get_json(silent=True) or {}
+    fname = secure_filename(str(data.get("chat_file") or ""))
+    if fname:
+        fpath = os.path.join(_get_user_chats_dir(uid), fname)
+        if os.path.exists(fpath):
+            try:
+                os.remove(fpath)
+            except Exception:
+                pass
+    return jsonify({"success": True})
+
+
+@app.route("/sync_chat", methods=["POST"])
+def sync_chat_endpoint():
+    uid = _get_uid()
+    data = request.get_json(silent=True) or {}
+    fname = secure_filename(str(data.get("chat_file") or f"{uuid.uuid4().hex[:10]}.json"))
+    title = str(data.get("title") or "Yeni Sohbet").strip()[:45]
+    messages_list = data.get("messages") if isinstance(data.get("messages"), list) else []
+    saved_images = data.get("saved_images") if isinstance(data.get("saved_images"), list) else []
+    saved_name = save_chat_record(fname, title, messages_list, saved_images, uid)
+    return jsonify({"success": True, "chat_file": saved_name})
+
+
+@app.route("/upload", methods=["POST"])
+def upload_endpoint():
+    uid = _get_uid()
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify({"success": False}), 400
+    ext = os.path.splitext(secure_filename(f.filename))[1] or ".jpg"
+    fname = f"up_{uuid.uuid4().hex[:10]}{ext}"
+    f.save(os.path.join(_get_user_uploads_dir(uid), fname))
+    return jsonify({"success": True, "filename": fname, "url": f"/uploads/{fname}"})
+
+
+@app.route("/get_gallery", methods=["GET"])
+def get_gallery_endpoint():
+    uid = _get_uid()
+    up_dir = _get_user_uploads_dir(uid)
+    files = [
+        fn for fn in sorted(os.listdir(up_dir), reverse=True)
+        if os.path.isfile(os.path.join(up_dir, fn))
+    ]
+    return jsonify(files)
+
+
+@app.route("/uploads/<path:filename>", methods=["GET"])
+def serve_upload_endpoint(filename):
+    uid = _get_uid()
+    safe = secure_filename(filename)
+    return send_from_directory(_get_user_uploads_dir(uid), safe)
+
+
+@app.route("/get_knowledge", methods=["GET"])
+def get_knowledge_endpoint():
+    return jsonify({"items": load_custom_knowledge(_get_uid())})
+
+
+@app.route("/add_knowledge", methods=["POST"])
+def add_knowledge_endpoint():
+    uid = _get_uid()
+    data = request.get_json(silent=True) or {}
+    txt = (data.get("text") or "").strip()
+    items = load_custom_knowledge(uid)
+    if txt:
+        items.append(txt)
+        items = save_custom_knowledge(items, uid)
+    return jsonify({"success": True, "items": items})
+
+
+@app.route("/remove_knowledge", methods=["POST"])
+def remove_knowledge_endpoint():
+    uid = _get_uid()
+    data = request.get_json(silent=True) or {}
+    items = load_custom_knowledge(uid)
+    idx = data.get("index", -1)
+    if isinstance(idx, int) and 0 <= idx < len(items):
+        items.pop(idx)
+    items = save_custom_knowledge(items, uid)
+    return jsonify({"success": True, "items": items})
 
 
 HTML_TEMPLATE = r"""<!DOCTYPE html>
@@ -2843,3 +3030,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </script>
 </body>
 </html>
+"""
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
