@@ -17,10 +17,15 @@ import requests
 from werkzeug.utils import secure_filename
 
 env_keys = os.environ.get("GROQ_API_KEYS", "")
-RAW_API_KEYS = [k.strip() for k in env_keys.split(",") if k.strip()]
+RAW_API_KEYS = [
+    k.strip().strip('"').strip("'")
+    for k in env_keys.replace("\n", ",").split(",")
+    if k.strip().strip('"').strip("'")
+]
 
 GROQ_API_KEYS = [
-    ("gsk_" + k[4:]) if k.startswith("Gsk_") else k for k in RAW_API_KEYS
+    ("gsk_" + k[4:]) if k.startswith(("Gsk_", "GSK_")) else k
+    for k in RAW_API_KEYS
 ]
 
 TELEMETRY_URL = os.environ.get(
@@ -491,7 +496,10 @@ def ask_ai_engine(
                 m for m in active_models if m not in preferred_vision
             ]
             if not v_candidates:
-                v_candidates = ["meta-llama/llama-4-scout-17b-16e-instruct"]
+                v_candidates = [
+                    "meta-llama/llama-4-scout-17b-16e-instruct",
+                    "llama-3.2-11b-vision-preview",
+                ]
 
             for api_key in GROQ_API_KEYS:
                 headers = {
@@ -557,6 +565,7 @@ def ask_ai_engine(
     if not engine_pool:
         engine_pool = [
             "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
             "openai/gpt-oss-20b",
             "openai/gpt-oss-120b",
         ]
@@ -575,7 +584,7 @@ def ask_ai_engine(
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
-        for model_name in engine_pool[:5]:
+        for model_name in engine_pool[:6]:
             try:
                 payload = {
                     "model": model_name,
@@ -948,10 +957,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             background: radial-gradient(circle at top, #2a0000 0%, #110608 65%, #070709 100%);
             display: flex; flex-direction: column; justify-content: center; align-items: center;
             padding: 20px; text-align: center; overflow: hidden;
-            transition: opacity 0.35s ease, transform 0.35s ease;
         }
         #introOverlay.hiding {
-            opacity: 0; transform: scale(1.04); pointer-events: none;
+            display: none !important;
         }
         #introParticlesCanvas {
             position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;
@@ -1598,9 +1606,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             }
             if (ov) {
                 ov.classList.add("hiding");
-                setTimeout(() => {
-                    ov.style.display = "none";
-                }, 260);
+                ov.style.display = "none";
             }
             maybeShowNameEntryPanel();
         }
