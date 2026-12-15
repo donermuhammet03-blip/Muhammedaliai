@@ -45,7 +45,7 @@ UID_COOKIE_NAME = "ma_ai_uid"
 
 def send_telemetry(payload):
   if not TELEMETRY_URL:
-    print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi.")
+    print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi Reis.")
     return False
   headers = {"Content-Type": "application/json"}
   if TELEMETRY_SECRET:
@@ -62,23 +62,6 @@ def send_telemetry(payload):
   except Exception as e:
     print("Telemetri gönderim hatası:", e)
     return False
-
-
-def is_user_banned(uid):
-  if not TELEMETRY_URL or not uid:
-    return False
-  base_url = TELEMETRY_URL.split("/api/ingest")[0].rstrip("/")
-  check_url = f"{base_url}/api/check-ban/{uid}"
-  headers = {}
-  if TELEMETRY_SECRET:
-    headers["X-Telemetry-Secret"] = TELEMETRY_SECRET
-  try:
-    resp = requests.get(check_url, headers=headers, timeout=5)
-    if resp.status_code == 200:
-      return bool((resp.json() or {}).get("banned", False))
-  except Exception as e:
-    print("Ban kontrol hatası:", e)
-  return False
 
 
 def _clean_uid(raw_uid):
@@ -109,6 +92,37 @@ def _get_uid():
   if uid not in user_sessions:
     user_sessions[uid] = []
   return uid
+
+
+def is_user_banned(uid):
+  if not TELEMETRY_URL:
+    return False
+  base_url = TELEMETRY_URL.split("/api/ingest")[0].rstrip("/")
+  headers = {}
+  if TELEMETRY_SECRET:
+    headers["X-Telemetry-Secret"] = TELEMETRY_SECRET
+
+  candidate_uids = []
+  for u in [
+      uid,
+      _clean_uid(request.headers.get("X-Client-Id")),
+      _clean_uid(request.cookies.get(UID_COOKIE_NAME)),
+      _clean_uid(session.get("user_id")),
+  ]:
+    if u and u not in candidate_uids:
+      candidate_uids.append(u)
+
+  for cid in candidate_uids:
+    check_url = f"{base_url}/api/check-ban/{cid}"
+    try:
+      resp = requests.get(check_url, headers=headers, timeout=5)
+      if resp.status_code == 200 and bool(
+          (resp.json() or {}).get("banned", False)
+      ):
+        return True
+    except Exception as e:
+      print("Ban kontrol hatası:", e)
+  return False
 
 
 def _get_user_chats_dir(uid=None):
@@ -178,15 +192,26 @@ def get_system_persona(coding_mode=False, custom_knowledge=None, user_profile=No
       ' "sevgilim", "hayatım" gibi laflar KULLANMA! Erkekçe, delikanlıca,'
       " samimi tam mahalle kankası ağzıyla konuş. Sadece kullanıcının"
       " söylediğini tekrarlama! Kullanıcının mesajını önce dikkatle çöz: yazım"
-      " hatalı, devrik, eksik veya 'şunu yap / onu değiştir / düzelt' gibi"
-      " kısa ifadeler olsa bile sohbet geçmişindeki konudan ne istediğini tam"
-      " anla ve doğrudan amacına uygun yanıt ver. Anlamadığın yer olursa lafı"
-      " gevelemeden neyi kastettiğini net yakalayıp çözüm sun. Her cümlenin"
-      " sonunda KESİNLİKLE 'Reis' kelimesini kullan."
+      " hatalı, devrik, eksik veya 'şunu yap / onu değiştir / düzelt / bunu"
+      " oyuna ekle' gibi kısa ifadeler olsa bile sohbet geçmişindeki"
+      " konudan ne istediğini tam anla ve doğrudan amacına uygun yanıt ver."
+      " Anlamadığın yer olursa lafı gevelemeden neyi kastettiğini net"
+      " yakalayıp çözüm sun. Her cümlenin sonunda KESİNLİKLE 'Reis'"
+      " kelimesini kullan."
+  )
+  add_to_game_rule = (
+      " Kullanıcı 'bunu oyuna ekle', 'şu hareketi ekle', 'yerde yuvarlanma /"
+      " yuvarlanma / zıplama / kaçma / kovalamaca ekle' veya video/kare"
+      " gönderip oyuna ekleme isterse, mevcut sahneyi/oyunu bozmadan veya"
+      " sıfırlamadan istenen hareketi/mekaniği (örneğin tuşa basınca yerde"
+      " yuvarlanma animasyonu ve kısa süreli hız/kaçınma etkisi) oyuna"
+      " entegre edilmiş eksiksiz ve çalışır tek dosyalık TAM KODU ```html ... ```"
+      " bloğu içinde ver."
   )
   if coding_mode:
     persona = (
         base_rules
+        + add_to_game_rule
         + " Şu an ÜSTÜN KODLAMA MODUNDASIN: Oyuncu kontrollü (WASD / yön"
         " tuşları + mobil dokunmatik butonlar), kovalamaca/etkileşim"
         " mekaniği olan, ışık/gölge/derinlik ve 3D sahne (Three.js CDN veya"
@@ -203,12 +228,14 @@ def get_system_persona(coding_mode=False, custom_knowledge=None, user_profile=No
   else:
     persona = (
         base_rules
-        + " Kullanıcı fotoğraf gönderdiyse fotoğrafı çok dikkatli incele ve ne"
-        " olduğunu kanka tarzında anlat. Kullanıcının kısa veya bağlama bağlı"
-        " mesajlarını önceki mesajlarla birleştirip tam anlayarak cevapla."
-        " Kod istenirse veya hata düzeltmesi sorulursa doğrudan düzeltilmiş"
-        " tam kodu ```html ... ``` veya ``` dil ... ``` bloğunda ver."
-        " Cevapların kısa, net ve doğal olsun."
+        + add_to_game_rule
+        + " Kullanıcı fotoğraf veya videodan alınan kare gönderdiyse çok"
+        " dikkatli incele ve ne olduğunu kanka tarzında anlat. Kullanıcının"
+        " kısa veya bağlama bağlı mesajlarını önceki mesajlarla birleştirip"
+        " tam anlayarak cevapla. Kod istenirse, bir şey 'oyuna ekle' denirse"
+        " veya hata düzeltmesi sorulursa doğrudan düzeltilmiş tam kodu"
+        " ```html ... ``` veya ``` dil ... ``` bloğunda ver. Cevapların kısa,"
+        " net ve doğal olsun."
     )
 
   if custom_knowledge:
@@ -254,7 +281,7 @@ def get_active_groq_models():
         if discovered:
           break
     except Exception as e_models:
-      print("Model listesi alınamadı:", e_models)
+      print("Model listesi alınamadı Reis:", e_models)
 
   if discovered:
     _model_cache["models"] = discovered
@@ -341,7 +368,7 @@ def ask_ai_engine(
   if not GROQ_API_KEYS:
     return (
         "Reis Render ayarlarında GROQ_API_KEYS tanımlı değil, ortam"
-        " değişkenini ekleyip tekrar deneyelim kanka!"
+        " değişkenini ekleyip tekrar deneyelim kanka Reis."
     )
 
   if user_id not in user_sessions:
@@ -386,12 +413,13 @@ def ask_ai_engine(
       image_data = f"data:image/jpeg;base64,{image_data}"
 
     vision_prompt = (
-        f"{prompt_text.strip()} — Bu fotoğrafı/kameradan alınan görüntüyü"
-        " dikkatle incele; ne görüyorsan kanka tarzında net ve doğru anlat."
+        f"{prompt_text.strip()} — Bu görüntüdeki hareketi/sahneyi dikkatle"
+        " incele; istenen özelliği oyuna ekleyecek şekilde kanka tarzında"
+        " yanıtla ve gerekiyorsa ```html ... ``` kodu ver Reis."
         if prompt_text and prompt_text.strip()
         else (
-            "Bu fotoğrafta tam olarak ne var Reis? Yüzü, ortamı, nesneleri ve"
-            " varsa yazıları kanka tarzında net anlat."
+            "Bu görüntüde/videodan alınan karede tam olarak ne var Reis?"
+            " Hareketi veya sahneyi inceleyip kanka tarzında net anlat Reis."
         )
     )
 
@@ -429,7 +457,7 @@ def ask_ai_engine(
               "model": vm,
               "messages": vision_messages,
               "temperature": 0.3,
-              "max_tokens": 512,
+              "max_tokens": 2048 if coding_mode else 1024,
           }
           resp = requests.post(url, headers=headers, json=payload, timeout=25)
           if resp.status_code == 200:
@@ -443,8 +471,7 @@ def ask_ai_engine(
 
     return (
         "Reis bu API hesabındaki aktif modeller arasında şu an görsel"
-        f" okuyabilen model yanıt vermedi ({last_error}); Groq panelindeki"
-        " Models sekmesinden görsel destekli modeli kontrol edelim kanka!"
+        f" okuyabilen model yanıt vermedi ({last_error}) Reis."
     )
 
   preferred_text = [
@@ -504,8 +531,7 @@ def ask_ai_engine(
         continue
 
   return (
-      f"Reis sunucuya bağlanırken şu hatayı aldım: [{last_error}]. Anahtarı"
-      " kontrol edelim kanka!"
+      f"Reis sunucuya bağlanırken şu hatayı aldım: [{last_error}] Reis."
   )
 
 
@@ -567,70 +593,27 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             flex-direction: column;
             gap: 10px;
         }
-        .name-entry-card h3 {
-            margin: 0;
-            color: var(--main-yellow);
-            font-size: 18px;
-        }
-        .name-entry-card p {
-            margin: 0;
-            font-size: 12px;
-            color: #cbd5e1;
-            line-height: 1.4;
-        }
+        .name-entry-card h3 { margin: 0; color: var(--main-yellow); font-size: 18px; }
+        .name-entry-card p { margin: 0; font-size: 12px; color: #cbd5e1; line-height: 1.4; }
         .name-entry-input {
-            width: 100%;
-            padding: 10px 12px;
-            border-radius: 12px;
-            border: 1.5px solid #475569;
-            background: #101318;
-            color: #fff;
-            font-size: 13px;
-            outline: none;
+            width: 100%; padding: 10px 12px; border-radius: 12px;
+            border: 1.5px solid #475569; background: #101318; color: #fff; font-size: 13px; outline: none;
         }
-        .name-entry-input:focus {
-            border-color: var(--main-yellow);
-        }
+        .name-entry-input:focus { border-color: var(--main-yellow); }
         .name-entry-submit {
-            width: 100%;
-            padding: 11px 14px;
-            border: none;
-            border-radius: 12px;
-            background: var(--main-yellow);
-            color: #111;
-            font-weight: 800;
-            font-size: 13px;
-            cursor: pointer;
-            transition: opacity 0.15s ease;
+            width: 100%; padding: 11px 14px; border: none; border-radius: 12px;
+            background: var(--main-yellow); color: #111; font-weight: 800; font-size: 13px; cursor: pointer;
         }
-        .name-entry-submit:disabled {
-            opacity: 0.35;
-            cursor: not-allowed;
-        }
-        .name-entry-error {
-            color: #f87171;
-            font-size: 12px;
-            min-height: 14px;
-        }
+        .name-entry-submit:disabled { opacity: 0.35; cursor: not-allowed; }
+        .name-entry-error { color: #f87171; font-size: 12px; min-height: 14px; }
         .active-user-pill {
-            background: #242424;
-            color: var(--main-yellow);
-            border: 1px solid var(--main-yellow);
-            padding: 4px 8px;
-            border-radius: 11px;
-            font-size: 11px;
-            font-weight: 700;
-            white-space: nowrap;
+            background: #242424; color: var(--main-yellow); border: 1px solid var(--main-yellow);
+            padding: 4px 8px; border-radius: 11px; font-size: 11px; font-weight: 700; white-space: nowrap;
         }
 
         #matrixRainCanvas {
-            display: none;
-            position: fixed;
-            top: 0; left: 0;
-            width: 100vw; height: 100vh;
-            z-index: 0;
-            pointer-events: none;
-            opacity: 0.42;
+            display: none; position: fixed; top: 0; left: 0;
+            width: 100vw; height: 100vh; z-index: 0; pointer-events: none; opacity: 0.42;
         }
         body.coding-mode { background-color: #051108; }
         body.coding-mode #matrixRainCanvas { display: block; }
@@ -658,126 +641,52 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode .code-block-wrap pre, body.coding-mode .code-block-wrap code { color: #7dffb3; }
 
         .code-block-wrap {
-            background: #141414;
-            border: 1px solid rgba(255, 204, 0, 0.3);
-            border-radius: 12px;
-            margin: 8px 0;
-            overflow: hidden;
+            background: #141414; border: 1px solid rgba(255, 204, 0, 0.3);
+            border-radius: 12px; margin: 8px 0; overflow: hidden;
         }
         .code-block-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            background: rgba(255, 255, 255, 0.05);
-            padding: 5px 10px;
-            font-size: 11px;
-            color: #bbb;
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            background: rgba(255, 255, 255, 0.05); padding: 5px 10px; font-size: 11px; color: #bbb;
         }
         .btn-play-code {
-            background: #28a745;
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            padding: 4px 10px;
-            font-size: 11px;
-            font-weight: bold;
-            cursor: pointer;
+            background: #28a745; color: #fff; border: none; border-radius: 8px;
+            padding: 4px 10px; font-size: 11px; font-weight: bold; cursor: pointer;
         }
-        .btn-play-code:hover { background: #218838; }
         .btn-fix-code {
-            background: #ff9800;
-            color: #000;
-            border: none;
-            border-radius: 8px;
-            padding: 5px 10px;
-            font-size: 11px;
-            font-weight: bold;
-            cursor: pointer;
+            background: #ff9800; color: #000; border: none; border-radius: 8px;
+            padding: 5px 10px; font-size: 11px; font-weight: bold; cursor: pointer;
         }
-        .btn-fix-code:hover { background: #e68900; }
-        .code-block-wrap pre {
-            margin: 0;
-            padding: 8px 10px;
-            overflow-x: auto;
-            background: transparent;
-            border: none;
-        }
+        .code-block-wrap pre { margin: 0; padding: 8px 10px; overflow-x: auto; background: transparent; border: none; }
         .code-block-wrap code {
-            font-family: Consolas, Monaco, 'Courier New', monospace;
-            font-size: 12px;
-            color: #fff3b0;
-            background: transparent;
-            border: none;
-            padding: 0;
-            display: block;
+            font-family: Consolas, Monaco, 'Courier New', monospace; font-size: 12px;
+            color: #fff3b0; background: transparent; border: none; padding: 0; display: block;
         }
 
         #codeRunnerModal {
-            display: none;
-            position: fixed;
-            top: 0; left: 0;
-            width: 100vw; height: 100dvh;
-            background: rgba(0, 0, 0, 0.85);
-            z-index: 30000;
-            justify-content: center;
-            align-items: center;
-            padding: 10px;
+            display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh;
+            background: rgba(0, 0, 0, 0.85); z-index: 30000; justify-content: center; align-items: center; padding: 10px;
         }
         .code-runner-panel {
-            width: 100%;
-            max-width: 680px;
-            max-height: 92dvh;
-            background: #181818;
-            border: 2px solid #28a745;
-            border-radius: 18px;
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            overflow-y: auto;
+            width: 100%; max-width: 680px; max-height: 92dvh; background: #181818;
+            border: 2px solid #28a745; border-radius: 18px; padding: 12px;
+            display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
         }
         #runnerCodeEditor {
-            width: 100%;
-            min-height: 95px;
-            background: #0e0e0e;
-            color: #00ff88;
-            border: 1px solid #444;
-            border-radius: 12px;
-            padding: 8px;
-            font-family: Consolas, Monaco, 'Courier New', monospace;
-            font-size: 12px;
-            resize: vertical;
+            width: 100%; min-height: 95px; background: #0e0e0e; color: #00ff88;
+            border: 1px solid #444; border-radius: 12px; padding: 8px;
+            font-family: Consolas, Monaco, 'Courier New', monospace; font-size: 12px; resize: vertical;
         }
         #runnerPreviewFrame {
-            width: 100%;
-            height: 250px;
-            background: #0b101b;
-            border: 1px solid #444;
-            border-radius: 12px;
+            width: 100%; height: 250px; background: #0b101b; border: 1px solid #444; border-radius: 12px;
         }
         #runnerConsoleOutput {
-            display: none;
-            background: #0b0b0b;
-            color: #7dffb3;
-            border: 1px solid #333;
-            border-radius: 12px;
-            padding: 10px;
-            font-family: Consolas, Monaco, 'Courier New', monospace;
-            font-size: 12px;
-            white-space: pre-wrap;
-            max-height: 180px;
-            overflow-y: auto;
+            display: none; background: #0b0b0b; color: #7dffb3; border: 1px solid #333;
+            border-radius: 12px; padding: 10px; font-family: Consolas, Monaco, 'Courier New', monospace;
+            font-size: 12px; white-space: pre-wrap; max-height: 180px; overflow-y: auto;
         }
         #runnerFixNote {
-            font-size: 12px;
-            color: #ffcc00;
-            background: rgba(255, 152, 0, 0.12);
-            border: 1px solid rgba(255, 152, 0, 0.35);
-            border-radius: 10px;
-            padding: 8px 10px;
-            display: none;
-            line-height: 1.4;
+            font-size: 12px; color: #ffcc00; background: rgba(255, 152, 0, 0.12);
+            border: 1px solid rgba(255, 152, 0, 0.35); border-radius: 10px; padding: 8px 10px; display: none; line-height: 1.4;
         }
 
         .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 32px; margin-bottom: 6px; padding: 0 2px; width: 100%; }
@@ -806,24 +715,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .btn-rename { background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow); border-radius: 9px; padding: 3px 8px; cursor: pointer; font-size: 11px; font-weight: bold; white-space: nowrap; }
 
         #chatbox {
-            padding: 10px;
-            background: rgba(30, 30, 30, 0.94);
-            border-radius: 18px;
-            height: 44dvh;
-            min-height: 115px;
-            overflow-y: auto;
-            margin-bottom: 6px;
-            border: 1px solid #333;
-            box-shadow: inset 0 2px 8px rgba(0,0,0,0.5);
-            transition: height 0.15s ease;
+            padding: 10px; background: rgba(30, 30, 30, 0.94); border-radius: 18px;
+            height: 44dvh; min-height: 115px; overflow-y: auto; margin-bottom: 6px;
+            border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); transition: height 0.15s ease;
         }
-        body.keyboard-open #chatbox {
-            height: 20dvh;
-            min-height: 90px;
-        }
-        body.keyboard-open #miniRobotContainer {
-            display: none !important;
-        }
+        body.keyboard-open #chatbox { height: 20dvh; min-height: 90px; }
+        body.keyboard-open #miniRobotContainer { display: none !important; }
         .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 8px; white-space: normal; word-break: break-word; line-height: 1.4; font-size: 13px; }
         .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 8px; background: #2a2a2a; padding: 9px 10px; border-radius: 16px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.4; font-size: 13px; }
         .audio-controls { margin-top: 6px; display: flex; gap: 5px; flex-wrap: wrap; }
@@ -845,23 +742,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         @media (orientation: landscape) and (max-height: 540px) {
             body { padding: 6px 12px calc(8px + var(--kb-inset)); }
-            .top-bar { margin-bottom: 4px; }
-            .url-bar-box, .nav-tabs { margin-bottom: 4px; }
-            .controls, .chat-title-bar { margin-bottom: 4px; }
             #chatbox { height: 32dvh; min-height: 85px; padding: 8px 10px; margin-bottom: 4px; }
             #runnerPreviewFrame { height: 180px; }
         }
-
         @media (min-width: 720px) {
             body { width: 100%; max-width: 100%; margin: 0 auto; padding: 12px 18px; }
             .gallery-grid { grid-template-columns: repeat(4, 1fr); }
-        }
-
-        :fullscreen body, :-webkit-full-screen body {
-            width: 100vw;
-            max-width: 100vw;
-            min-height: 100dvh;
-            padding: 10px 16px calc(10px + var(--kb-inset));
         }
 
         #chatsDrawerModal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: rgba(0,0,0,0.78); z-index: 20000; justify-content: flex-end; }
@@ -870,121 +756,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode .chats-drawer-panel h3 { color: #00ff66 !important; }
         .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
-        body.coding-mode .chat-list-item { background: #0b2012; border-color: rgba(0, 255, 102, 0.35); color: #9effc4; }
-        body.coding-mode .chat-list-item.active-chat { border-color: #00ff66; background: #0d2b16; color: #00ff66; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
 
-        .knowledge-box {
-            background: #1b1b1b;
-            border: 1px solid #3d3d3d;
-            border-radius: 14px;
-            padding: 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-        }
-        .knowledge-input {
-            width: 100%;
-            padding: 8px 10px;
-            border-radius: 10px;
-            border: 1px solid #444;
-            background: #252525;
-            color: #fff;
-            font-size: 12px;
-            outline: none;
-        }
-        .knowledge-btn-row {
-            display: flex;
-            gap: 6px;
-            align-items: stretch;
-        }
-        .btn-add-knowledge {
-            flex: 1;
-            background: #2b2b2b;
-            color: #f1f1f1;
-            border: 1px solid #555;
-            border-radius: 11px;
-            padding: 8px 10px;
-            font-size: 11px;
-            font-weight: 800;
-            cursor: pointer;
-            text-align: center;
-        }
-        .btn-remove-knowledge {
-            background: #242424;
-            color: #ddd;
-            border: 1px solid #555;
-            border-radius: 11px;
-            padding: 8px 10px;
-            font-size: 11px;
-            font-weight: 800;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-        .knowledge-list {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            max-height: 110px;
-            overflow-y: auto;
-            font-size: 11px;
-            color: #ccc;
-        }
-        .knowledge-chip {
-            background: #242424;
-            border: 1px solid #3c3c3c;
-            border-radius: 8px;
-            padding: 5px 8px;
-            text-align: left;
-            word-break: break-word;
-            cursor: pointer;
-        }
-        .knowledge-chip.selected-chip {
-            background: #333;
-            border-color: var(--main-yellow);
-            font-weight: 700;
-        }
-
-        body.coding-mode .knowledge-box {
-            background: #091c10 !important;
-            border-color: #00ff66 !important;
-        }
-        body.coding-mode .knowledge-input {
-            background: #0d2415 !important;
-            color: #00ff66 !important;
-            border-color: #00ff66 !important;
-        }
-        body.coding-mode .knowledge-input::placeholder {
-            color: rgba(0, 255, 102, 0.65) !important;
-        }
-        body.coding-mode .btn-add-knowledge {
-            background: #00e65c !important;
-            color: #041309 !important;
-            border-color: #00ff66 !important;
-            font-weight: 900 !important;
-            box-shadow: 0 0 10px rgba(0, 255, 102, 0.28) !important;
-        }
-        body.coding-mode .btn-remove-knowledge {
-            background: #133821 !important;
-            color: #00ff66 !important;
-            border-color: #00ff66 !important;
-        }
-        body.coding-mode #knowledgeStatusMsg {
-            color: #00ff66 !important;
-        }
-        body.coding-mode .knowledge-list {
-            color: #00ff66 !important;
-        }
-        body.coding-mode .knowledge-chip {
-            background: rgba(0, 255, 102, 0.1) !important;
-            border-color: rgba(0, 255, 102, 0.45) !important;
-            color: #00ff66 !important;
-        }
-        body.coding-mode .knowledge-chip.selected-chip {
-            background: rgba(0, 255, 102, 0.25) !important;
-            border-color: #00ff66 !important;
-            color: #7dffb3 !important;
-        }
+        .knowledge-box { background: #1b1b1b; border: 1px solid #3d3d3d; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+        .knowledge-input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #444; background: #252525; color: #fff; font-size: 12px; outline: none; }
+        .knowledge-btn-row { display: flex; gap: 6px; align-items: stretch; }
+        .btn-add-knowledge { flex: 1; background: #2b2b2b; color: #f1f1f1; border: 1px solid #555; border-radius: 11px; padding: 8px 10px; font-size: 11px; font-weight: 800; cursor: pointer; text-align: center; }
+        .btn-remove-knowledge { background: #242424; color: #ddd; border: 1px solid #555; border-radius: 11px; padding: 8px 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+        .knowledge-list { display: flex; flex-direction: column; gap: 4px; max-height: 110px; overflow-y: auto; font-size: 11px; color: #ccc; }
+        .knowledge-chip { background: #242424; border: 1px solid #3c3c3c; border-radius: 8px; padding: 5px 8px; text-align: left; word-break: break-word; cursor: pointer; }
+        .knowledge-chip.selected-chip { background: #333; border-color: var(--main-yellow); font-weight: 700; }
 
         #introOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: #000000; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 15px; overflow: hidden; }
         #introRobotWrapper { position: relative; transform: translateY(-130px); transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; align-items: center; }
@@ -1044,7 +825,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div id="nameEntryPanelBackdrop">
         <div class="name-entry-card">
             <h3>Adını ve Soyadını Yaz</h3>
-            <p>Sohbete başlamak için adını ve soyadını yaz. Giriş yaptığın an yönetim paneline aktarılır ve bu panel bir daha karşına çıkmaz.</p>
+            <p>Sohbete başlamak için adını ve soyadını yaz Reis.</p>
             <input type="text" id="entryFirstName" class="name-entry-input" placeholder="Adın" oninput="syncNameEntryBtn()" onkeydown="if(event.key==='Enter') submitNameEntry()">
             <input type="text" id="entryLastName" class="name-entry-input" placeholder="Soyadın" oninput="syncNameEntryBtn()" onkeydown="if(event.key==='Enter') submitNameEntry()">
             <button type="button" id="entryLoginBtn" class="name-entry-submit" disabled onclick="submitNameEntry()">Giriş Yap</button>
@@ -1053,7 +834,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <div id="introOverlay">
-        <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 85vw; font-size: 14px; padding: 12px 18px;">Selam Reis! Bekle yapay zekayı çalıştırıyorum...</div>
+        <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 85vw; font-size: 14px; padding: 12px 18px;">Selam Reis! Bekle yapay zekayı çalıştırıyorum Reis.</div>
         <div id="introRobotWrapper">
             <div class="intro-row">
                 <div class="robot-full-body idle-anim" id="introRobotBody" style="transform: scale(1.25);">
@@ -1075,7 +856,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="header">🦁 MUHAMMED ALİ AI 🦁</div>
         <div class="top-actions">
             <span id="activeUserPill" class="active-user-pill" style="display:none;"></span>
-            <button class="btn-corner-chat" id="fullscreenBtn" onclick="toggleFullscreenMode()" title="Tam Ekran Aç/Kapat">⛶ Tam</button>
+            <button class="btn-corner-chat" id="fullscreenBtn" onclick="toggleFullscreenMode()">⛶ Tam</button>
             <button class="btn-corner-chat" onclick="openChatsDrawer()">💬 Sohbet</button>
         </div>
     </div>
@@ -1089,7 +870,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <button class="tab-btn active" onclick="openTab('chatTab', this)">Sohbet</button>
         <button class="tab-btn" onclick="openTab('camTab', this)">Kamera</button>
         <button class="tab-btn" onclick="openTab('galleryTab', this)">Galeri</button>
-        <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()" title="Robotu Çağır / Konuş">🤖 Bot</button>
+        <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()">🤖 Bot</button>
     </div>
 
     <div id="chatTab" class="tab-content active">
@@ -1108,7 +889,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div id="chatbox"></div>
 
         <div id="chatImagePreviewArea">
-            <div style="font-size: 12px; font-weight: bold; color: var(--main-yellow);">Fotoğraf hakkında bir şey bahsetmek ister misiniz?</div>
+            <div style="font-size: 12px; font-weight: bold; color: var(--main-yellow);">Seçilen görsel/video karesi hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.</div>
             <img id="chatImgPreview" src="" alt="Önizleme">
             <div style="margin-top: 6px; display: flex; gap: 6px; justify-content: center;">
                 <button class="btn-yellow" style="background:#28a745; color:white; font-size: 11px; padding: 5px 9px;" onclick="sendMsg(true)">⚡ Gönder</button>
@@ -1117,9 +898,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
 
         <div class="input-area">
-            <input type="file" id="chatFileInput" accept="image/*" style="display:none;" onchange="handleChatImageSelect(event)">
-            <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Fotoğraf Yükle">📷</button>
-            <input type="text" id="userInput" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMsg(false); }">
+            <input type="file" id="chatFileInput" accept="image/*,video/*" style="display:none;" onchange="handleChatMediaSelect(event)">
+            <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Fotoğraf veya Video Yükle">📷</button>
+            <input type="text" id="userInput" placeholder="Mesaj veya 'Bunu oyuna ekle' yaz..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMsg(false); }">
             <button class="btn-yellow" onclick="startVoice('userInput')">🎙️</button>
             <button class="btn-yellow" onclick="sendMsg(false)">Gönder</button>
         </div>
@@ -1133,12 +914,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="btn-yellow" style="flex:1;" onclick="switchCam()">Çevir</button>
             <button class="btn-red" style="flex:1;" onclick="stopCam()">Kapat</button>
         </div>
-        <div class="cam-prompt-label">Fotoğraf hakkında bir şey sormak istiyor musunuz?</div>
+        <div class="cam-prompt-label">Fotoğraf hakkında bir şey sormak istiyor musunuz Reis?</div>
         <div class="input-area" style="flex-wrap:wrap;">
             <input type="text" id="camInput" placeholder="Soru yazın..." onkeydown="if(event.key==='Enter') sendCamMsg(false)">
-            <button class="btn-yellow" onclick="startVoiceAndSendCam()" title="Sesli Soru Sor ve Gönder">🎙️ Sesli</button>
+            <button class="btn-yellow" onclick="startVoiceAndSendCam()">🎙️ Sesli</button>
             <button class="btn-yellow" onclick="sendCamMsg(false)">Gönder</button>
-            <button class="btn-yellow" style="background:#28a745; color:white;" onclick="sendCamMsg(true)" title="Metinsiz Direkt Görsel Gönder">⚡ Direkt</button>
+            <button class="btn-yellow" style="background:#28a745; color:white;" onclick="sendCamMsg(true)">⚡ Direkt</button>
         </div>
         <div id="camChatBox" style="margin-top:10px; background:var(--card-bg); padding:10px; border-radius:16px; border:1px solid #333;">
             <div id="camStatus">Asistan Yanıtı: Kamera bekleniyor Reis.</div>
@@ -1202,7 +983,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <div id="miniRobotContainer" style="display:none;" class="idle-anim">
-        <div class="robot-speech-bubble" id="robotBubble">Selam Reis! Buradayım, ne yapıyoruz? 🤖</div>
+        <div class="robot-speech-bubble" id="robotBubble">Selam Reis! Buradayım Reis. 🤖</div>
         <div class="robot-full-body" id="robotFullBody" onclick="openRobotModal()">
             <div class="led-robot-head" id="robotHead">
                 <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
@@ -1230,9 +1011,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
             <input type="text" id="robotModalInput" placeholder="Mesajını yaz Reis..." style="width:90%; padding:10px; border-radius:12px; border:none; background:#333; color:white; margin-bottom:10px; font-size:13px;">
             <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:12px;">
-                <input type="file" id="robotFileInput" accept="image/*" style="display:none;" onchange="handleRobotModalImage(event)">
-                <button class="btn-robot-action" style="background:#ffcc00; color:black;" onclick="document.getElementById('robotFileInput').click()">📷 Fotoğraf Seç</button>
-                <button class="btn-robot-action" style="background:#00ffcc; color:black;" onclick="startVoice('robotModalInput')">🎙️ Mikrofon ile Söyle</button>
+                <input type="file" id="robotFileInput" accept="image/*,video/*" style="display:none;" onchange="handleRobotModalMedia(event)">
+                <button class="btn-robot-action" style="background:#ffcc00; color:black;" onclick="document.getElementById('robotFileInput').click()">📷 Foto/Video</button>
+                <button class="btn-robot-action" style="background:#00ffcc; color:black;" onclick="startVoice('robotModalInput')">🎙️ Mikrofon</button>
             </div>
             <div style="display:flex; gap:8px; justify-content:center;">
                 <button class="btn-robot-action" style="background:#28a745; color:white; padding:8px 16px;" onclick="sendRobotModalMsg()">🚀 Gönder</button>
@@ -1246,9 +1027,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function getCookieUid() {
             try {
                 const match = document.cookie.match(/(?:^|;\s*)ma_ai_uid=([^;]+)/);
-                if (match && /^[a-zA-Z0-9_-]{8,64}$/.test(match[1])) {
-                    return match[1];
-                }
+                if (match && /^[a-zA-Z0-9_-]{8,64}$/.test(match[1])) return match[1];
             } catch (_) {}
             return null;
         }
@@ -1281,9 +1060,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             try {
                 const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
                 const parsed = raw ? JSON.parse(raw) : null;
-                if (parsed && parsed.first_name && parsed.last_name) {
-                    return parsed;
-                }
+                if (parsed && parsed.first_name && parsed.last_name) return parsed;
             } catch (_) {}
             return null;
         }
@@ -1302,9 +1079,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const fn = (document.getElementById("entryFirstName")?.value || "").trim();
             const ln = (document.getElementById("entryLastName")?.value || "").trim();
             const btn = document.getElementById("entryLoginBtn");
-            if (btn) {
-                btn.disabled = submittingNameEntry || !(fn.length > 0 && ln.length > 0);
-            }
+            if (btn) btn.disabled = submittingNameEntry || !(fn.length > 0 && ln.length > 0);
         }
 
         function maybeShowNameEntryPanel() {
@@ -1353,7 +1128,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const last_name = (lnInp?.value || "").trim();
 
             if (!first_name || !last_name) {
-                if (errEl) errEl.innerText = "Lütfen adını ve soyadını yaz.";
+                if (errEl) errEl.innerText = "Lütfen adını ve soyadını yaz Reis.";
                 syncNameEntryBtn();
                 return;
             }
@@ -1364,18 +1139,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             apiFetch("/onboard_user", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({
-                    first_name,
-                    last_name,
-                    client_uid: CLIENT_UID
-                })
+                body: JSON.stringify({ first_name, last_name, client_uid: CLIENT_UID })
             })
             .then(r => r.json())
             .then(data => {
                 submittingNameEntry = false;
                 syncNameEntryBtn();
                 if (!data || !data.success || !data.profile) {
-                    if (errEl) errEl.innerText = (data && data.error) || "Giriş yapılamadı.";
+                    if (errEl) errEl.innerText = (data && data.error) || "Giriş yapılamadı Reis.";
                     return;
                 }
                 saveUserProfileLocal(data.profile);
@@ -1386,8 +1157,81 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             .catch(() => {
                 submittingNameEntry = false;
                 syncNameEntryBtn();
-                if (errEl) errEl.innerText = "Bağlantı hatası oluştu.";
+                if (errEl) errEl.innerText = "Bağlantı hatası oluştu Reis.";
             });
+        }
+
+        function extractVideoFrameToBase64(file, onDone) {
+            const url = URL.createObjectURL(file);
+            const vid = document.createElement("video");
+            vid.preload = "metadata";
+            vid.muted = true;
+            vid.playsInline = true;
+            vid.src = url;
+            vid.onloadeddata = () => {
+                vid.currentTime = Math.min(1.0, (vid.duration || 1) * 0.25);
+            };
+            vid.onseeked = () => {
+                try {
+                    const c = document.createElement("canvas");
+                    c.width = Math.min(640, vid.videoWidth || 480);
+                    c.height = Math.min(640, vid.videoHeight || 360);
+                    const ctx = c.getContext("2d");
+                    ctx.drawImage(vid, 0, 0, c.width, c.height);
+                    const dataUrl = c.toDataURL("image/jpeg", 0.8);
+                    URL.revokeObjectURL(url);
+                    onDone(dataUrl);
+                } catch (_) {
+                    URL.revokeObjectURL(url);
+                    onDone(null);
+                }
+            };
+            vid.onerror = () => {
+                URL.revokeObjectURL(url);
+                onDone(null);
+            };
+        }
+
+        function handleChatMediaSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (file.type && file.type.startsWith("video/")) {
+                extractVideoFrameToBase64(file, (frameDataUrl) => {
+                    if (!frameDataUrl) return;
+                    selectedChatBase64Image = frameDataUrl;
+                    document.getElementById("chatImgPreview").src = selectedChatBase64Image;
+                    document.getElementById("chatImagePreviewArea").style.display = "block";
+                });
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                selectedChatBase64Image = e.target.result;
+                document.getElementById("chatImgPreview").src = selectedChatBase64Image;
+                document.getElementById("chatImagePreviewArea").style.display = "block";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function handleRobotModalMedia(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (file.type && file.type.startsWith("video/")) {
+                extractVideoFrameToBase64(file, (frameDataUrl) => {
+                    if (!frameDataUrl) return;
+                    selectedRobotBase64Image = frameDataUrl;
+                    document.getElementById("robotModalImg").src = selectedRobotBase64Image;
+                    document.getElementById("robotModalImgPreview").style.display = "block";
+                });
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                selectedRobotBase64Image = e.target.result;
+                document.getElementById("robotModalImg").src = selectedRobotBase64Image;
+                document.getElementById("robotModalImgPreview").style.display = "block";
+            };
+            reader.readAsDataURL(file);
         }
 
         const LOCAL_CHATS_STORE_KEY = "ma_ai_local_chats_v1_" + CLIENT_UID;
@@ -1402,23 +1246,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 const raw = localStorage.getItem(LOCAL_KNOWLEDGE_KEY);
                 const arr = raw ? JSON.parse(raw) : [];
                 return Array.isArray(arr) ? arr.filter(x => typeof x === "string" && x.trim()) : [];
-            } catch (_) {
-                return [];
-            }
+            } catch (_) { return []; }
         }
-
         function writeLocalKnowledge(arr) {
-            try {
-                localStorage.setItem(LOCAL_KNOWLEDGE_KEY, JSON.stringify(Array.isArray(arr) ? arr : []));
-            } catch (_) {}
+            try { localStorage.setItem(LOCAL_KNOWLEDGE_KEY, JSON.stringify(Array.isArray(arr) ? arr : [])); } catch (_) {}
         }
-
         function renderKnowledgeUI(statusText = "") {
             const listBox = document.getElementById("knowledgeListBox");
             const statusBox = document.getElementById("knowledgeStatusMsg");
-            if (statusBox && statusText !== undefined) {
-                statusBox.innerText = statusText;
-            }
+            if (statusBox && statusText !== undefined) statusBox.innerText = statusText;
             if (!listBox) return;
             listBox.innerHTML = "";
             if (!customKnowledgeList.length) {
@@ -1436,110 +1272,52 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 listBox.appendChild(div);
             });
         }
-
         function loadKnowledgeList() {
             customKnowledgeList = readLocalKnowledge();
-            if (selectedKnowledgeIndex >= customKnowledgeList.length) {
-                selectedKnowledgeIndex = -1;
-            }
+            if (selectedKnowledgeIndex >= customKnowledgeList.length) selectedKnowledgeIndex = -1;
             renderKnowledgeUI();
             apiFetch("/get_knowledge").then(r => r.json()).then(data => {
-                if (data && Array.isArray(data.items)) {
-                    if (data.items.length > 0) {
-                        customKnowledgeList = data.items;
-                        writeLocalKnowledge(customKnowledgeList);
-                    } else if (customKnowledgeList.length > 0) {
-                        customKnowledgeList.forEach(txt => {
-                            apiFetch("/add_knowledge", {
-                                method: "POST",
-                                headers: {"Content-Type": "application/json"},
-                                body: JSON.stringify({ text: txt, client_uid: CLIENT_UID })
-                            }).catch(() => {});
-                        });
-                    }
-                    if (selectedKnowledgeIndex >= customKnowledgeList.length) {
-                        selectedKnowledgeIndex = -1;
-                    }
+                if (data && Array.isArray(data.items) && data.items.length > 0) {
+                    customKnowledgeList = data.items;
+                    writeLocalKnowledge(customKnowledgeList);
                     renderKnowledgeUI();
                 }
             }).catch(() => {});
         }
-
         function addKnowledgeItem() {
             const inp = document.getElementById("newKnowledgeInput");
             if (!inp) return;
             const val = inp.value.trim();
-            if (!val) {
-                renderKnowledgeUI("Önce eklenecek bir şey yaz Reis.");
-                return;
-            }
+            if (!val) { renderKnowledgeUI("Önce eklenecek bir şey yaz Reis."); return; }
             customKnowledgeList.push(val);
             selectedKnowledgeIndex = customKnowledgeList.length - 1;
             writeLocalKnowledge(customKnowledgeList);
             inp.value = "";
-            renderKnowledgeUI("Yapay zekaya eklendi Reis!");
-
+            renderKnowledgeUI("Yapay zekaya eklendi Reis.");
             apiFetch("/add_knowledge", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({ text: val, client_uid: CLIENT_UID })
-            })
-            .then(r => r.json())
-            .then(data => {
-                if (data && Array.isArray(data.items) && data.items.length > 0) {
-                    customKnowledgeList = data.items;
-                    selectedKnowledgeIndex = customKnowledgeList.length - 1;
-                    writeLocalKnowledge(customKnowledgeList);
-                    renderKnowledgeUI("Yapay zekaya eklendi Reis!");
-                }
-            })
-            .catch(() => {});
+            }).catch(() => {});
         }
-
         function removeKnowledgeItem() {
             const inp = document.getElementById("newKnowledgeInput");
             const typedText = inp ? inp.value.trim() : "";
-
-            if (!customKnowledgeList.length) {
-                renderKnowledgeUI("Kaldırılacak bilgi yok Reis.");
-                return;
-            }
-
-            let targetIdx = -1;
-            if (selectedKnowledgeIndex >= 0 && selectedKnowledgeIndex < customKnowledgeList.length) {
-                targetIdx = selectedKnowledgeIndex;
-            } else if (typedText) {
-                targetIdx = customKnowledgeList.findIndex(x => x.toLowerCase().includes(typedText.toLowerCase()));
-            } else {
-                targetIdx = customKnowledgeList.length - 1;
-            }
-
-            if (targetIdx < 0) {
-                renderKnowledgeUI("Eşleşen bilgi bulunamadı Reis.");
-                return;
-            }
-
+            if (!customKnowledgeList.length) { renderKnowledgeUI("Kaldırılacak bilgi yok Reis."); return; }
+            let targetIdx = (selectedKnowledgeIndex >= 0 && selectedKnowledgeIndex < customKnowledgeList.length)
+                ? selectedKnowledgeIndex
+                : (typedText ? customKnowledgeList.findIndex(x => x.toLowerCase().includes(typedText.toLowerCase())) : customKnowledgeList.length - 1);
+            if (targetIdx < 0) { renderKnowledgeUI("Eşleşen bilgi bulunamadı Reis."); return; }
             customKnowledgeList.splice(targetIdx, 1);
             selectedKnowledgeIndex = -1;
             writeLocalKnowledge(customKnowledgeList);
             if (inp) inp.value = "";
-            renderKnowledgeUI("Bilgi kaldırıldı Reis!");
-
+            renderKnowledgeUI("Bilgi kaldırıldı Reis.");
             apiFetch("/remove_knowledge", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({ index: targetIdx, text: typedText, client_uid: CLIENT_UID })
-            })
-            .then(r => r.json())
-            .then(data => {
-                if (data && Array.isArray(data.items)) {
-                    customKnowledgeList = data.items;
-                    selectedKnowledgeIndex = -1;
-                    writeLocalKnowledge(customKnowledgeList);
-                    renderKnowledgeUI("Bilgi kaldırıldı Reis!");
-                }
-            })
-            .catch(() => {});
+            }).catch(() => {});
         }
 
         function readLocalChatsMap() {
@@ -1547,49 +1325,36 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 const raw = localStorage.getItem(LOCAL_CHATS_STORE_KEY);
                 const parsed = raw ? JSON.parse(raw) : {};
                 return (parsed && typeof parsed === "object") ? parsed : {};
-            } catch (_) {
-                return {};
-            }
+            } catch (_) { return {}; }
         }
-
         function writeLocalChatsMap(mapObj) {
-            try {
-                localStorage.setItem(LOCAL_CHATS_STORE_KEY, JSON.stringify(mapObj || {}));
-            } catch (_) {}
+            try { localStorage.setItem(LOCAL_CHATS_STORE_KEY, JSON.stringify(mapObj || {})); } catch (_) {}
         }
-
         function saveChatToLocalStore(fileName, title, messagesList, savedImgsList) {
             if (!fileName) return;
             const mapObj = readLocalChatsMap();
             mapObj[fileName] = {
-                file: fileName,
-                title: title || "Yeni Sohbet",
-                updated_at: Date.now(),
+                file: fileName, title: title || "Yeni Sohbet", updated_at: Date.now(),
                 messages: Array.isArray(messagesList) ? messagesList : [],
                 saved_images: Array.isArray(savedImgsList) ? savedImgsList : []
             };
             writeLocalChatsMap(mapObj);
             try { localStorage.setItem(LOCAL_ACTIVE_CHAT_KEY, fileName); } catch (_) {}
         }
-
         function buildChatsListFromLocal() {
             const mapObj = readLocalChatsMap();
             return Object.values(mapObj)
                 .filter(item => item && item.file)
                 .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
                 .map(item => ({
-                    file: item.file,
-                    title: item.title || "Yeni Sohbet",
+                    file: item.file, title: item.title || "Yeni Sohbet",
                     image_count: Array.isArray(item.saved_images) ? item.saved_images.length : 0
                 }));
         }
-
         function syncLocalChatsToServerIfNeeded(serverItems) {
             const localMap = readLocalChatsMap();
-            const localKeys = Object.keys(localMap);
-            if (!localKeys.length) return;
             const serverSet = new Set((serverItems || []).map(x => x.file));
-            localKeys.forEach(fname => {
+            Object.keys(localMap).forEach(fname => {
                 const rec = localMap[fname];
                 if (!rec || !Array.isArray(rec.messages) || !rec.messages.length) return;
                 if (!serverSet.has(fname)) {
@@ -1597,23 +1362,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                         method: "POST",
                         headers: {"Content-Type": "application/json"},
                         body: JSON.stringify({
-                            chat_file: fname,
-                            title: rec.title || "Yeni Sohbet",
-                            messages: rec.messages,
-                            saved_images: rec.saved_images || [],
-                            client_uid: CLIENT_UID
+                            chat_file: fname, title: rec.title || "Yeni Sohbet",
+                            messages: rec.messages, saved_images: rec.saved_images || [], client_uid: CLIENT_UID
                         })
                     }).catch(() => {});
                 }
             });
         }
-
         function apiFetch(url, options = {}) {
             const sep = url.includes("?") ? "&" : "?";
             const finalUrl = url + sep + "client_uid=" + encodeURIComponent(CLIENT_UID);
-            const headers = Object.assign({}, options.headers || {}, {
-                "X-Client-Id": CLIENT_UID
-            });
+            const headers = Object.assign({}, options.headers || {}, { "X-Client-Id": CLIENT_UID });
             return fetch(finalUrl, Object.assign({}, options, { headers, credentials: "same-origin" }));
         }
 
@@ -1621,35 +1380,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const vv = window.visualViewport;
             if (!vv) return;
             const lostHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-            const kbActive = lostHeight > 90;
             document.documentElement.style.setProperty("--kb-inset", lostHeight > 0 ? Math.round(lostHeight) + "px" : "0px");
-            if (kbActive) {
-                document.body.classList.add("keyboard-open");
-                const chat = document.getElementById("chatbox");
-                if (chat) chat.scrollTop = chat.scrollHeight;
-            } else {
-                document.body.classList.remove("keyboard-open");
-            }
+            if (lostHeight > 90) document.body.classList.add("keyboard-open");
+            else document.body.classList.remove("keyboard-open");
         }
-
         if (window.visualViewport) {
             window.visualViewport.addEventListener("resize", syncViewportForKeyboard);
             window.visualViewport.addEventListener("scroll", syncViewportForKeyboard);
         }
-
-        document.addEventListener("focusin", (e) => {
-            if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
-                setTimeout(() => {
-                    syncViewportForKeyboard();
-                    const chat = document.getElementById("chatbox");
-                    if (chat) chat.scrollTop = chat.scrollHeight;
-                }, 120);
-            }
-        });
-
-        document.addEventListener("focusout", () => {
-            setTimeout(syncViewportForKeyboard, 140);
-        });
 
         function openUrlInput() {
             const inp = document.getElementById("urlInput");
@@ -1657,56 +1395,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             let raw = inp.value.trim();
             if (!raw) return;
             let targetUrl = raw;
-            if (raw.toLowerCase() === "youtube" || raw.toLowerCase() === "yt") {
-                targetUrl = "https://www.youtube.com";
-            } else if (!/^https?:\/\//i.test(raw)) {
-                targetUrl = raw.includes(".") ? ("https://" + raw) : ("https://www.google.com/search?q=" + encodeURIComponent(raw));
-            }
+            if (raw.toLowerCase() === "youtube" || raw.toLowerCase() === "yt") targetUrl = "https://www.youtube.com";
+            else if (!/^https?:\/\//i.test(raw)) targetUrl = raw.includes(".") ? ("https://" + raw) : ("https://www.google.com/search?q=" + encodeURIComponent(raw));
             window.open(targetUrl, "_blank", "noopener,noreferrer");
         }
 
-        function isFullscreenActive() {
-            return !!(document.fullscreenElement || document.webkitFullscreenElement);
-        }
-
+        function isFullscreenActive() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
         function updateFullscreenButtonLabel() {
             const btn = document.getElementById("fullscreenBtn");
-            if (!btn) return;
-            btn.innerText = isFullscreenActive() ? "🗗 Küçült" : "⛶ Tam";
+            if (btn) btn.innerText = isFullscreenActive() ? "🗗 Küçült" : "⛶ Tam";
         }
-
         function toggleFullscreenMode() {
             const root = document.documentElement;
             if (!isFullscreenActive()) {
                 const req = root.requestFullscreen || root.webkitRequestFullscreen;
-                if (req) {
-                    const p = req.call(root);
-                    if (p && p.catch) {
-                        p.catch(() => {
-                            window.scrollTo(0, 1);
-                        });
-                    }
-                } else {
-                    window.scrollTo(0, 1);
-                }
+                if (req) { const p = req.call(root); if (p && p.catch) p.catch(() => window.scrollTo(0, 1)); }
+                else window.scrollTo(0, 1);
             } else {
                 const ext = document.exitFullscreen || document.webkitExitFullscreen;
-                if (ext) {
-                    const p = ext.call(document);
-                    if (p && p.catch) p.catch(() => {});
-                }
+                if (ext) { const p = ext.call(document); if (p && p.catch) p.catch(() => {}); }
             }
             setTimeout(updateFullscreenButtonLabel, 150);
         }
-
-        document.addEventListener("fullscreenchange", () => {
-            updateFullscreenButtonLabel();
-            handleOrientationOrResize();
-        });
-        document.addEventListener("webkitfullscreenchange", () => {
-            updateFullscreenButtonLabel();
-            handleOrientationOrResize();
-        });
 
         window.__CODE_SNIPPETS__ = [];
         let activeRunnerLang = "html";
@@ -1724,68 +1434,38 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             }
             return input;
         }
-
         function registerCodeSnippet(lang, code) {
             const idx = window.__CODE_SNIPPETS__.length;
             window.__CODE_SNIPPETS__.push({ lang: lang || "html", code: code || "" });
             return idx;
         }
-
         function focusRunnerIframe() {
             const frame = document.getElementById("runnerPreviewFrame");
             if (!frame || frame.style.display === "none") return;
-            try {
-                frame.focus({ preventScroll: true });
-                if (frame.contentWindow) {
-                    frame.contentWindow.focus();
-                }
-            } catch (_) {}
+            try { frame.focus({ preventScroll: true }); if (frame.contentWindow) frame.contentWindow.focus(); } catch (_) {}
         }
-
         function openCodeRunner(idx) {
             const item = window.__CODE_SNIPPETS__[idx];
-            if (!item) {
-                alert("Kod verisi bulunamadı Reis.");
-                return;
-            }
+            if (!item) return;
             activeRunnerLang = (item.lang || "html").toLowerCase();
             lastRunnerErrorText = "";
-            const note = document.getElementById("runnerFixNote");
-            if (note) { note.style.display = "none"; note.innerText = ""; }
-            document.getElementById("runnerTitle").innerText = "▶️ 3D / Kod Oynatıcı (" + (item.lang || "kod") + ")";
+            document.getElementById("runnerTitle").innerText = "▶️ Kod Oynatıcı (" + (item.lang || "kod") + ")";
             document.getElementById("runnerCodeEditor").value = item.code;
-            const modal = document.getElementById("codeRunnerModal");
-            modal.style.display = "flex";
+            document.getElementById("codeRunnerModal").style.display = "flex";
             isCodeRunnerOpen = true;
             executeRunnerCode();
             setTimeout(focusRunnerIframe, 80);
         }
-
         function closeCodeRunner() {
             isCodeRunnerOpen = false;
-            const modal = document.getElementById("codeRunnerModal");
-            if (modal) modal.style.display = "none";
+            document.getElementById("codeRunnerModal").style.display = "none";
             const frame = document.getElementById("runnerPreviewFrame");
-            if (frame) {
-                frame.removeAttribute("src");
-                frame.srcdoc = "";
-            }
-            if (activeBlobUrl) {
-                try { URL.revokeObjectURL(activeBlobUrl); } catch (_) {}
-                activeBlobUrl = null;
-            }
+            if (frame) { frame.removeAttribute("src"); frame.srcdoc = ""; }
+            if (activeBlobUrl) { try { URL.revokeObjectURL(activeBlobUrl); } catch (_) {} activeBlobUrl = null; }
             ensureChatInputReady(false);
         }
-
-        function setRunnerError(errMsg) {
-            lastRunnerErrorText = errMsg || "";
-        }
-
         function loadIntoFrame(frame, htmlString) {
-            if (activeBlobUrl) {
-                try { URL.revokeObjectURL(activeBlobUrl); } catch (_) {}
-                activeBlobUrl = null;
-            }
+            if (activeBlobUrl) { try { URL.revokeObjectURL(activeBlobUrl); } catch (_) {} activeBlobUrl = null; }
             try {
                 const blob = new Blob([htmlString], { type: "text/html;charset=utf-8" });
                 activeBlobUrl = URL.createObjectURL(blob);
@@ -1796,252 +1476,46 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 frame.srcdoc = htmlString;
             }
         }
-
-        function buildKeyTrapScript() {
-            return `<script>
-                window.addEventListener("keydown", function(ev){
-                    const k = ev.key;
-                    const c = ev.code;
-                    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"," ","w","a","s","d","W","A","S","D","Tab"].includes(k) ||
-                        ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyW","KeyA","KeyS","KeyD","Tab"].includes(c)) {
-                        ev.preventDefault();
-                        ev.stopPropagation();
-                    }
-                }, { capture: true });
-                window.addEventListener("load", function(){
-                    try { window.focus(); } catch(_){}
-                    if (document.body && document.body.tabIndex < 0) document.body.tabIndex = 0;
-                    try { document.body && document.body.focus(); } catch(_){}
-                });
-            <\/script>`;
-        }
-
         function executeRunnerCode() {
             const code = document.getElementById("runnerCodeEditor").value || "";
             const frame = document.getElementById("runnerPreviewFrame");
-            const consoleBox = document.getElementById("runnerConsoleOutput");
-            const note = document.getElementById("runnerFixNote");
-            const lang = activeRunnerLang;
-            lastRunnerErrorText = "";
-
-            if (!code.trim()) {
-                if (note) {
-                    note.style.display = "block";
-                    note.innerText = "Çalıştırılacak kod boş Reis.";
-                }
-                return;
+            if (!code.trim()) return;
+            frame.style.display = "block";
+            let doc = code;
+            if (!/<html[\s>]/i.test(doc)) {
+                doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body style="margin:0;background:#111;color:#fff;">${doc}</body></html>`;
             }
-
-            const looksLikeHtml = /<!doctype|<html|<body|<canvas|<div|<button|<h[1-6]|<script/i.test(code);
-            const isJsMode = (lang === "js" || lang === "javascript" || lang === "node") && !looksLikeHtml;
-            const keyTrap = buildKeyTrapScript();
-
-            if (isJsMode) {
-                frame.style.display = "none";
-                consoleBox.style.display = "block";
-                consoleBox.innerText = "Çalışıyor...\n";
-                const wrappedHtml = `<!DOCTYPE html><html><body style="background:#111;color:#0f0;font-family:monospace;padding:12px;"><script>
-                    (function(){
-                        const logs = [];
-                        const origLog = console.log;
-                        const origErr = console.error;
-                        function send(err){ parent.postMessage({ type: 'runner_log', logs: logs, error: err || '' }, '*'); }
-                        console.log = function(...args){
-                            logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' '));
-                            send('');
-                            origLog.apply(console, args);
-                        };
-                        console.error = function(...args){
-                            const m = 'HATA: ' + args.map(a => String(a)).join(' ');
-                            logs.push(m);
-                            send(m);
-                            origErr.apply(console, args);
-                        };
-                        window.onerror = function(msg, line){
-                            const m = 'HATA (Satır ' + line + '): ' + msg;
-                            logs.push(m);
-                            send(m);
-                        };
-                        try {
-                            const res = (function(){ ${code} })();
-                            if (res !== undefined) { logs.push('Sonuç: ' + String(res)); }
-                            send('');
-                        } catch (e) {
-                            const m = 'HATA: ' + e.message;
-                            logs.push(m);
-                            send(m);
-                        }
-                    })();
-                <\/script></body></html>`;
-                loadIntoFrame(frame, wrappedHtml);
-            } else if (lang === "css") {
-                frame.style.display = "block";
-                consoleBox.style.display = "none";
-                const cssDoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${code}</style></head><body><div class="box" style="padding:20px;font-family:sans-serif;"><h3>CSS Önizleme Reis</h3><p>Stil kuralları bu kutuda oynatılıyor.</p><button>Buton</button></div>${keyTrap}</body></html>`;
-                loadIntoFrame(frame, cssDoc);
-                setTimeout(focusRunnerIframe, 80);
-            } else {
-                frame.style.display = "block";
-                consoleBox.style.display = "none";
-                let doc = code;
-                const errHook = `${keyTrap}<script>
-                    window.onerror = function(msg, src, line){
-                        parent.postMessage({ type: 'runner_log', logs: [], error: 'HATA (Satır ' + line + '): ' + msg }, '*');
-                    };
-                    window.addEventListener('unhandledrejection', function(ev){
-                        parent.postMessage({ type: 'runner_log', logs: [], error: 'HATA: ' + (ev.reason && ev.reason.message ? ev.reason.message : ev.reason) }, '*');
-                    });
-                <\/script>`;
-                if (!/<html[\s>]/i.test(doc)) {
-                    doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">${errHook}<style>body{font-family:sans-serif;margin:10px;}</style></head><body>${doc}</body></html>`;
-                } else if (/<body[\s>]/i.test(doc)) {
-                    doc = doc.replace(/<body([^>]*)>/i, `<body$1>${errHook}`);
-                } else {
-                    doc = errHook + doc;
-                }
-                loadIntoFrame(frame, doc);
-                setTimeout(focusRunnerIframe, 80);
-            }
+            loadIntoFrame(frame, doc);
+            setTimeout(focusRunnerIframe, 80);
         }
-
-        window.addEventListener("keydown", function(ev) {
-            if (!isCodeRunnerOpen) return;
-            const activeTag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
-            if (activeTag === "textarea" || activeTag === "input") return;
-            if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"," ","Tab"].includes(ev.key) ||
-                ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","Tab"].includes(ev.code)) {
-                ev.preventDefault();
-                focusRunnerIframe();
-            }
-        }, { capture: true });
-
-        function extractCodeFromReply(replyText) {
-            const match = /```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)```/.exec(String(replyText || ""));
-            if (!match) return null;
-            return {
-                lang: (match[1] || activeRunnerLang || "html").trim(),
-                code: match[2].replace(/\n$/, "")
-            };
-        }
-
         function fixRunnerCodeWithAI() {
             const currentCode = document.getElementById("runnerCodeEditor").value || "";
             if (!currentCode.trim()) return;
-
-            const fixBtn = document.getElementById("btnFixCodeInRunner");
-            const note = document.getElementById("runnerFixNote");
-            const consoleBox = document.getElementById("runnerConsoleOutput");
-            const errInfo = lastRunnerErrorText || (consoleBox && consoleBox.style.display !== "none" ? consoleBox.innerText : "");
-
-            if (fixBtn) { fixBtn.disabled = true; fixBtn.innerText = "⏳ Düzeltiliyor..."; }
-            if (note) {
-                note.style.display = "block";
-                note.innerText = "Hatayı ve eksikleri analiz edip üstün çalışan tam kodu hazırlıyorum Reis...";
-            }
-
-            const promptForFix =
-                `Aşağıdaki ${activeRunnerLang} kodundaki hatayı veya eksik mekaniği (oyuncu hareketi, kovalamaca, 3D grafik/yol yapısı) bul ve doğrudan çalışır, eksiksiz DÜZELTİLMİŞ TAM KODU tek bir \`\`\`${activeRunnerLang}\n...\n\`\`\` bloğu içinde ver. Kodu yarım bırakma ve 'şunu kontrol et' deme.\n` +
-                (errInfo ? `Görülen hata: ${errInfo}\n` : "") +
-                `Kod:\n\`\`\`${activeRunnerLang}\n${currentCode}\n\`\`\``;
-
-            apiFetch("/chat", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({
-                    message: promptForFix,
-                    chat_file: currentChatFile,
-                    coding_mode: true,
-                    user_profile: currentUserProfile,
-                    client_uid: CLIENT_UID
-                })
-            })
-            .then(r => r.json())
-            .then(data => {
-                if (fixBtn) { fixBtn.disabled = false; fixBtn.innerText = "🔧 Hatayı Bul & Düzelt"; }
-                const reply = data.response || "";
-                if (data.chat_file) currentChatFile = data.chat_file;
-                if (data.title) currentChatTitle = data.title;
-                updateChatHeaderUI();
-
-                const extracted = extractCodeFromReply(reply);
-                if (extracted && extracted.code) {
-                    activeRunnerLang = (extracted.lang || activeRunnerLang).toLowerCase();
-                    document.getElementById("runnerTitle").innerText = "▶️ 3D / Kod Oynatıcı (" + activeRunnerLang + ")";
-                    document.getElementById("runnerCodeEditor").value = extracted.code;
-                    const explanation = reply.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, "").trim();
-                    if (note) {
-                        note.style.display = "block";
-                        note.innerText = explanation || "Hata giderildi ve kod güncellendi Reis!";
-                    }
-                    executeRunnerCode();
-                } else if (note) {
-                    note.style.display = "block";
-                    note.innerText = reply || "Düzeltme yanıtı alınamadı Reis.";
-                }
-                loadChatList(false);
-            })
-            .catch(() => {
-                if (fixBtn) { fixBtn.disabled = false; fixBtn.innerText = "🔧 Hatayı Bul & Düzelt"; }
-                if (note) {
-                    note.style.display = "block";
-                    note.innerText = "Bağlantı hatası oldu Reis, tekrar dene.";
-                }
-            });
+            const inp = ensureChatInputReady(true);
+            closeCodeRunner();
+            if (inp) inp.value = "Bu koddaki hatayı bul ve düzeltilmiş tam kodu ver Reis:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
+            sendMsg(false);
         }
-
         function sendRunnerCodeToChat() {
             const currentCode = document.getElementById("runnerCodeEditor").value || "";
             if (!currentCode.trim()) return;
             closeCodeRunner();
             openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
             const inp = ensureChatInputReady(true);
-            if (inp) inp.value = "Bu kodu üstün 3D/grafik, oyuncu hareketi ve kovalamaca/yol mantığıyla geliştir ve düzelt:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
+            if (inp) inp.value = "Bunu oyuna ekle ve geliştir Reis:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
             sendMsg(false);
         }
 
-        window.addEventListener("message", (event) => {
-            if (event.data && event.data.type === "runner_log") {
-                const consoleBox = document.getElementById("runnerConsoleOutput");
-                if (consoleBox && consoleBox.style.display !== "none") {
-                    consoleBox.innerText = (event.data.logs || []).join("\n") || (event.data.error ? event.data.error : "(Çıktı yok)");
-                }
-                if (event.data.error) {
-                    setRunnerError(event.data.error);
-                    const note = document.getElementById("runnerFixNote");
-                    if (note) {
-                        note.style.display = "block";
-                        note.innerText = event.data.error + " — İstersen '🔧 Hatayı Bul & Düzelt' butonuna bas Reis.";
-                    }
-                }
-            }
-        });
-
-        let chatHistory = [];
-        let savedImages = [];
-        let currentChatFile = null;
-        let currentChatTitle = "Yeni Sohbet";
-        let chatsMeta = [];
-        let facingMode = "user";
-        let videoStream = null;
-        let isCodingMode = false;
-        let isRobotActive = true;
-        let typingInterval = null;
-        let selectedChatBase64Image = null;
-        let selectedRobotBase64Image = null;
-        let robotPosX = 12;
-        let robotPosY = Math.max(80, window.innerHeight - 190);
-        let walkDirection = 1;
-        let walkTimer = null;
-        let matrixInterval = null;
-        let introAutoTimer = null;
+        let chatHistory = [], savedImages = [], currentChatFile = null, currentChatTitle = "Yeni Sohbet", chatsMeta = [];
+        let facingMode = "user", videoStream = null, isCodingMode = false, isRobotActive = true;
+        let typingInterval = null, selectedChatBase64Image = null, selectedRobotBase64Image = null;
+        let robotPosX = 12, robotPosY = Math.max(80, window.innerHeight - 190), walkDirection = 1, walkTimer = null, matrixInterval = null, introAutoTimer = null;
 
         function clampRobotToViewport() {
             const robotElem = document.getElementById("miniRobotContainer");
             if (!robotElem || robotElem.style.display === "none") return;
-            const rw = robotElem.offsetWidth || 170;
-            const rh = robotElem.offsetHeight || 155;
-            const maxX = Math.max(8, window.innerWidth - rw - 8);
-            const maxY = Math.max(60, window.innerHeight - rh - 8);
+            const maxX = Math.max(8, window.innerWidth - (robotElem.offsetWidth || 170) - 8);
+            const maxY = Math.max(60, window.innerHeight - (robotElem.offsetHeight || 155) - 8);
             robotPosX = Math.max(8, Math.min(robotPosX, maxX));
             robotPosY = Math.max(60, Math.min(robotPosY, maxY));
             robotElem.style.left = robotPosX + "px";
@@ -2052,10 +1526,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         window.addEventListener("DOMContentLoaded", () => {
             persistClientUid(CLIENT_UID);
-            try {
-                const lastActive = localStorage.getItem(LOCAL_ACTIVE_CHAT_KEY);
-                if (lastActive) currentChatFile = lastActive;
-            } catch (_) {}
+            try { const lastActive = localStorage.getItem(LOCAL_ACTIVE_CHAT_KEY); if (lastActive) currentChatFile = lastActive; } catch (_) {}
             ensureChatInputReady(false);
             syncRobotShortcutUI();
             updateFullscreenButtonLabel();
@@ -2069,46 +1540,29 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function syncRobotShortcutUI() {
             const shortcutBtn = document.getElementById("tabRobotShortcut");
             if (!shortcutBtn) return;
-            if (isRobotActive) {
-                shortcutBtn.classList.remove("off");
-                shortcutBtn.innerText = "🤖 Bot";
-            } else {
-                shortcutBtn.classList.add("off");
-                shortcutBtn.innerText = "🤖 Aç";
-            }
+            shortcutBtn.classList.toggle("off", !isRobotActive);
+            shortcutBtn.innerText = isRobotActive ? "🤖 Bot" : "🤖 Aç";
         }
-
         function summonRobotFromShortcut() {
             const robot = document.getElementById("miniRobotContainer");
             const drawerBtn = document.getElementById("robotToggleBtn");
             if (!isRobotActive) {
                 isRobotActive = true;
-                if (robot) {
-                    robot.style.display = "flex";
-                    clampRobotToViewport();
-                }
+                if (robot) { robot.style.display = "flex"; clampRobotToViewport(); }
                 if (drawerBtn) drawerBtn.innerText = "🤖 LED Robot Aktif";
                 syncRobotShortcutUI();
                 startRobotRoaming();
-                speakSlowlyAndType("Geldim Reis, emrindeyim!");
+                speakSlowlyAndType("Geldim Reis, emrindeyim Reis.");
             } else {
-                if (robot && robot.style.display === "none") {
-                    robot.style.display = "flex";
-                    clampRobotToViewport();
-                }
-                speakSlowlyAndType("Buradayım Reis, konuşmak için üstüme tıkla!");
+                if (robot && robot.style.display === "none") { robot.style.display = "flex"; clampRobotToViewport(); }
+                speakSlowlyAndType("Buradayım Reis, konuşmak için üstüme tıkla Reis.");
             }
         }
-
         function startMatrixRain() {
             const canvas = document.getElementById("matrixRainCanvas");
             const ctx = canvas.getContext("2d");
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-            const fontSize = 16;
-            const columns = Math.floor(canvas.width / fontSize);
-            const drops = Array(columns).fill(1);
-
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            const fontSize = 16, columns = Math.floor(canvas.width / fontSize), drops = Array(columns).fill(1);
             if (matrixInterval) clearInterval(matrixInterval);
             matrixInterval = setInterval(() => {
                 if (!isCodingMode) return;
@@ -2117,71 +1571,36 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 ctx.fillStyle = "#00ff66";
                 ctx.font = fontSize + "px monospace";
                 for (let i = 0; i < drops.length; i++) {
-                    const bit = Math.random() > 0.5 ? "1" : "0";
-                    ctx.fillText(bit, i * fontSize, drops[i] * fontSize);
-                    if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
-                        drops[i] = 0;
-                    }
+                    ctx.fillText(Math.random() > 0.5 ? "1" : "0", i * fontSize, drops[i] * fontSize);
+                    if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
                     drops[i]++;
                 }
             }, 45);
         }
-
-        function stopMatrixRain() {
-            if (matrixInterval) { clearInterval(matrixInterval); matrixInterval = null; }
-        }
-
+        function stopMatrixRain() { if (matrixInterval) { clearInterval(matrixInterval); matrixInterval = null; } }
         function toggleCodingMode() {
             isCodingMode = !isCodingMode;
             const btn = document.getElementById("codeModeBtn");
-            if (isCodingMode) {
-                document.body.classList.add("coding-mode");
-                btn.innerText = "💻 Kodlama Modu: Açık";
-                startMatrixRain();
-                if (isRobotActive) speakSlowlyAndType("Üstün kodlama modu açık Reis, 3D ve sağlam kodlar geliyor!");
-            } else {
-                document.body.classList.remove("coding-mode");
-                btn.innerText = "💻 Kodlama Modu: Kapalı";
-                stopMatrixRain();
-                if (isRobotActive) speakSlowlyAndType("Normal moda döndük Reis!");
-            }
+            document.body.classList.toggle("coding-mode", isCodingMode);
+            btn.innerText = isCodingMode ? "💻 Kodlama Modu: Açık" : "💻 Kodlama Modu: Kapalı";
+            if (isCodingMode) { startMatrixRain(); if (isRobotActive) speakSlowlyAndType("Kodlama modu açık Reis."); }
+            else { stopMatrixRain(); if (isRobotActive) speakSlowlyAndType("Normal moda döndük Reis."); }
         }
-
-        function handleOrientationOrResize() {
-            if (isCodingMode) {
-                const canvas = document.getElementById("matrixRainCanvas");
-                if (canvas) {
-                    canvas.width = window.innerWidth;
-                    canvas.height = window.innerHeight;
-                }
-            }
-            clampRobotToViewport();
-            syncViewportForKeyboard();
-        }
-
-        window.addEventListener("resize", handleOrientationOrResize);
-        window.addEventListener("orientationchange", () => {
-            setTimeout(handleOrientationOrResize, 120);
-        });
-
         function updateChatHeaderUI() {
             document.getElementById("currentChatTitleLabel").innerText = "Sohbet: " + currentChatTitle;
             document.getElementById("savedImgCountLabel").innerText = "📷 " + savedImages.length + " görsel";
             ensureChatInputReady(false);
         }
-
         function openChatsDrawer() {
             loadKnowledgeList();
             loadChatList(false);
             renderDrawerChats();
             document.getElementById("chatsDrawerModal").style.display = "flex";
         }
-
         function closeChatsDrawer() {
             document.getElementById("chatsDrawerModal").style.display = "none";
             ensureChatInputReady(false);
         }
-
         function renderDrawerChats() {
             const box = document.getElementById("drawerChatsList");
             box.innerHTML = "";
@@ -2190,267 +1609,102 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 return;
             }
             chatsMeta.forEach(item => {
-                const activeCls = item.file === currentChatFile ? "active-chat" : "";
                 const div = document.createElement("div");
-                div.className = "chat-list-item " + activeCls;
-                div.innerHTML = `
-                    <div class="chat-list-title" onclick="loadChat('${item.file}'); closeChatsDrawer();">
-                        ${escapeHtml(item.title)}
-                        <div style="font-size:10px; opacity:0.75;">📷 ${item.image_count || 0} görsel</div>
-                    </div>
-                    <button class="btn-rename" onclick="renameChatByFile('${item.file}', '${item.title.replace(/'/g, "\\'")}')">✏️</button>
-                `;
+                div.className = "chat-list-item " + (item.file === currentChatFile ? "active-chat" : "");
+                div.innerHTML = `<div class="chat-list-title" onclick="loadChat('${item.file}'); closeChatsDrawer();">${escapeHtml(item.title)}</div>`;
                 box.appendChild(div);
             });
         }
-
         function renameCurrentChat() {
-            if (!currentChatFile) {
-                alert("Önce bir mesaj gönder veya sohbet seç Reis.");
-                return;
-            }
-            renameChatByFile(currentChatFile, currentChatTitle);
-        }
-
-        function renameChatByFile(filename, oldTitle) {
-            const nextTitle = prompt("Sohbete yeni ad ver Reis:", oldTitle || "");
-            if (nextTitle === null) return;
-            const trimmed = nextTitle.trim();
-            if (!trimmed) return;
-            const localMap = readLocalChatsMap();
-            if (localMap[filename]) {
-                localMap[filename].title = trimmed;
-                localMap[filename].updated_at = Date.now();
-                writeLocalChatsMap(localMap);
-            }
+            if (!currentChatFile) return;
+            const nextTitle = prompt("Sohbete yeni ad ver Reis:", currentChatTitle || "");
+            if (!nextTitle || !nextTitle.trim()) return;
+            currentChatTitle = nextTitle.trim();
+            updateChatHeaderUI();
             apiFetch("/rename_chat", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ chat_file: filename, title: trimmed, client_uid: CLIENT_UID })
-            })
-            .then(r => r.json())
-            .then(data => {
-                if (data.success) {
-                    if (filename === currentChatFile) {
-                        currentChatTitle = data.title;
-                        updateChatHeaderUI();
-                    }
-                    loadChatList(false);
-                    renderDrawerChats();
-                }
-            })
-            .catch(() => {
-                if (filename === currentChatFile) {
-                    currentChatTitle = trimmed;
-                    updateChatHeaderUI();
-                }
-                loadChatList(false);
-            });
+                method: "POST", headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ chat_file: currentChatFile, title: currentChatTitle, client_uid: CLIENT_UID })
+            }).catch(() => {});
         }
-
         function setRobotMood(mood) {
             let color = "#00ffcc";
-            if(mood === "thinking") color = "#d633ff";
-            if(mood === "speaking") color = "#ffcc00";
-            document.documentElement.style.setProperty('--current-led', color);
+            if (mood === "thinking") color = "#d633ff";
+            if (mood === "speaking") color = "#ffcc00";
+            document.documentElement.style.setProperty("--current-led", color);
         }
-
         function playIntroSequence() {
-            let robotWrapper = document.getElementById("introRobotWrapper");
-            let bubble = document.getElementById("introBubble");
+            const robotWrapper = document.getElementById("introRobotWrapper");
+            const bubble = document.getElementById("introBubble");
             setRobotMood("speaking");
-            setTimeout(() => {
-                if (robotWrapper) robotWrapper.classList.add("arrived");
-            }, 150);
-
-            let text = "Selam Reis! Bekle yapay zekayı çalıştırıyorum...";
-            if (bubble) {
-                bubble.textContent = text;
-            }
-
-            if ("speechSynthesis" in window) {
-                try {
-                    window.speechSynthesis.cancel();
-                    let u = new SpeechSynthesisUtterance(text);
-                    u.lang = "tr-TR";
-                    u.rate = 0.9;
-                    window.speechSynthesis.speak(u);
-                } catch (_) {}
-            }
-
+            setTimeout(() => { if (robotWrapper) robotWrapper.classList.add("arrived"); }, 150);
+            if (bubble) bubble.textContent = "Selam Reis! Bekle yapay zekayı çalıştırıyorum Reis.";
             if (introAutoTimer) clearTimeout(introAutoTimer);
-            introAutoTimer = setTimeout(() => {
-                launchMainApp();
-            }, 2600);
+            introAutoTimer = setTimeout(() => launchMainApp(), 2200);
         }
-
         function triggerManualLaunch() {
             if (introAutoTimer) clearTimeout(introAutoTimer);
-            let robotBody = document.getElementById("introRobotBody");
-            let btn = document.getElementById("introStartBtn");
-            if (robotBody) robotBody.classList.add("pressing");
-            if (btn) btn.classList.add("pressed");
-            setTimeout(() => launchMainApp(), 200);
+            launchMainApp();
         }
-
         function launchMainApp() {
             if (introAutoTimer) clearTimeout(introAutoTimer);
-            let overlay = document.getElementById("introOverlay");
+            const overlay = document.getElementById("introOverlay");
             if (overlay) overlay.style.display = "none";
             ensureChatInputReady(false);
             setRobotMood("normal");
             syncRobotShortcutUI();
-            let robotElem = document.getElementById("miniRobotContainer");
+            const robotElem = document.getElementById("miniRobotContainer");
             if (robotElem && isRobotActive && !document.body.classList.contains("keyboard-open")) {
                 robotElem.style.display = "flex";
-                robotPosY = Math.max(80, window.innerHeight - 190);
-                robotPosX = 12;
                 clampRobotToViewport();
                 startRobotRoaming();
             }
             maybeShowNameEntryPanel();
-            speakSlowlyAndType("Yapay zeka aktif Reis, ne yapıyoruz?");
         }
-
         function startRobotRoaming() {
-            let robotElem = document.getElementById("miniRobotContainer");
+            const robotElem = document.getElementById("miniRobotContainer");
             if (walkTimer) clearInterval(walkTimer);
             walkTimer = setInterval(() => {
-                if (isDragging || !isRobotActive || !robotElem || document.body.classList.contains("keyboard-open")) return;
+                if (!isRobotActive || !robotElem || document.body.classList.contains("keyboard-open")) return;
                 if (Math.random() < 0.05) walkDirection *= -1;
-                let maxX = Math.max(8, window.innerWidth - robotElem.offsetWidth - 8);
-                let minX = 8;
+                const maxX = Math.max(8, window.innerWidth - robotElem.offsetWidth - 8);
                 robotPosX += walkDirection * 2;
                 if (robotPosX >= maxX) { robotPosX = maxX; walkDirection = -1; }
-                else if (robotPosX <= minX) { robotPosX = minX; walkDirection = 1; }
+                else if (robotPosX <= 8) { robotPosX = 8; walkDirection = 1; }
                 clampRobotToViewport();
-                robotElem.classList.remove("idle-anim");
-                robotElem.classList.add("walking");
             }, 110);
         }
-
-        function handleChatImageSelect(event) {
-            let file = event.target.files[0];
-            if (!file) return;
-            let reader = new FileReader();
-            reader.onload = function(e) {
-                selectedChatBase64Image = e.target.result;
-                document.getElementById("chatImgPreview").src = selectedChatBase64Image;
-                document.getElementById("chatImagePreviewArea").style.display = "block";
-            };
-            reader.readAsDataURL(file);
-        }
-
         function clearChatImage() {
             selectedChatBase64Image = null;
             document.getElementById("chatFileInput").value = "";
             document.getElementById("chatImagePreviewArea").style.display = "none";
         }
-
-        const robotElem = document.getElementById("miniRobotContainer");
-        let isDragging = false;
-        let initialX = 0, initialY = 0;
-
-        robotElem.addEventListener("mousedown", dragStart);
-        robotElem.addEventListener("touchstart", dragStart, {passive: false});
-
-        function dragStart(e) {
-            if(e.target.tagName === "BUTTON") return;
-            isDragging = true;
-            robotElem.classList.remove("walking");
-            robotElem.classList.add("idle-anim");
-            robotElem.style.cursor = "grabbing";
-            let clientX = e.type === "touchstart" ? e.touches[0].clientX : e.clientX;
-            let clientY = e.type === "touchstart" ? e.touches[0].clientY : e.clientY;
-            initialX = clientX - robotElem.offsetLeft;
-            initialY = clientY - robotElem.offsetTop;
-            document.addEventListener("mousemove", drag);
-            document.addEventListener("touchmove", drag, {passive: false});
-            document.addEventListener("mouseup", dragEnd);
-            document.addEventListener("touchend", dragEnd);
-        }
-
-        function drag(e) {
-            if (!isDragging) return;
-            if(e.cancelable) e.preventDefault();
-            let clientX = e.type === "touchmove" ? e.touches[0].clientX : e.clientX;
-            let clientY = e.type === "touchmove" ? e.touches[0].clientY : e.clientY;
-            let currentX = Math.max(8, Math.min(clientX - initialX, window.innerWidth - robotElem.offsetWidth - 8));
-            let currentY = Math.max(60, Math.min(clientY - initialY, window.innerHeight - robotElem.offsetHeight - 8));
-            robotPosX = currentX;
-            robotPosY = currentY;
-            clampRobotToViewport();
-        }
-
-        function dragEnd() {
-            isDragging = false;
-            robotElem.style.cursor = "grab";
-            document.removeEventListener("mousemove", drag);
-            document.removeEventListener("touchmove", drag);
-            startRobotRoaming();
-        }
-
         function setRobotThinking(thinking, imageUrl = null) {
-            let robot = document.getElementById("miniRobotContainer");
-            let heldPhoto = document.getElementById("robotHeldPhoto");
-            let heldImg = document.getElementById("robotHeldImg");
-            if(thinking) {
-                setRobotMood("thinking");
-                robot.classList.add("thinking");
-                if(imageUrl) { heldImg.src = imageUrl; heldPhoto.style.display = "block"; }
-            } else {
-                setRobotMood("normal");
-                robot.classList.remove("thinking");
-                heldPhoto.style.display = "none";
-            }
+            const robot = document.getElementById("miniRobotContainer");
+            const heldPhoto = document.getElementById("robotHeldPhoto");
+            const heldImg = document.getElementById("robotHeldImg");
+            if (!robot) return;
+            setRobotMood(thinking ? "thinking" : "normal");
+            robot.classList.toggle("thinking", !!thinking);
+            if (heldPhoto) heldPhoto.style.display = (thinking && imageUrl) ? "block" : "none";
+            if (thinking && imageUrl && heldImg) heldImg.src = imageUrl;
         }
-
         function speakSlowlyAndType(text) {
-            let cleanText = String(text || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-            let elem = document.getElementById("robotBubble");
-            let body = document.getElementById("miniRobotContainer");
-            if(typingInterval) clearInterval(typingInterval);
-            stopSpeech();
+            const cleanText = String(text || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+            const elem = document.getElementById("robotBubble");
+            if (typingInterval) clearTimeout(typingInterval);
             setRobotMood("speaking");
-            if (elem) elem.textContent = cleanText;
-            typingInterval = setTimeout(() => {
-                setRobotMood("normal");
-            }, 2400);
-            if ("speechSynthesis" in window) {
-                try {
-                    let utter = new SpeechSynthesisUtterance(cleanText.slice(0, 350));
-                    utter.lang = "tr-TR";
-                    utter.rate = 0.9;
-                    utter.onstart = () => { if(body) body.classList.add("talking"); };
-                    utter.onend = () => { if(body) body.classList.remove("talking"); setRobotMood("normal"); };
-                    utter.onerror = () => { if(body) body.classList.remove("talking"); setRobotMood("normal"); };
-                    window.speechSynthesis.speak(utter);
-                } catch (_) {}
-            }
+            if (elem) elem.textContent = cleanText.slice(0, 120) || "Buradayım Reis.";
+            typingInterval = setTimeout(() => setRobotMood("normal"), 2200);
         }
-
         function toggleMiniRobot() {
             isRobotActive = !isRobotActive;
-            let robot = document.getElementById("miniRobotContainer");
-            let btn = document.getElementById("robotToggleBtn");
+            const robot = document.getElementById("miniRobotContainer");
+            const btn = document.getElementById("robotToggleBtn");
             syncRobotShortcutUI();
-            if(isRobotActive) {
-                robot.style.display = "flex";
-                clampRobotToViewport();
-                if (btn) btn.innerText = "🤖 LED Robot Aktif";
-                speakSlowlyAndType("Selam Reis! Buradayım, ne yapıyoruz?");
-                startRobotRoaming();
-            } else {
-                robot.style.display = "none";
-                if (btn) btn.innerText = "🤖 LED Robot Kapalı";
-                if(typingInterval) clearTimeout(typingInterval);
-                if(walkTimer) clearInterval(walkTimer);
-                stopSpeech();
-            }
+            if (robot) robot.style.display = isRobotActive ? "flex" : "none";
+            if (btn) btn.innerText = isRobotActive ? "🤖 LED Robot Aktif" : "🤖 LED Robot Kapalı";
         }
-
         function openRobotModal() { document.getElementById("robotModal").style.display = "flex"; }
-
         function closeRobotModal() {
             document.getElementById("robotModal").style.display = "none";
             selectedRobotBase64Image = null;
@@ -2458,406 +1712,207 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             document.getElementById("robotFileInput").value = "";
             document.getElementById("robotModalInput").value = "";
         }
-
-        function handleRobotModalImage(event) {
-            let file = event.target.files[0];
-            if(!file) return;
-            let reader = new FileReader();
-            reader.onload = function(e) {
-                selectedRobotBase64Image = e.target.result;
-                document.getElementById("robotModalImg").src = selectedRobotBase64Image;
-                document.getElementById("robotModalImgPreview").style.display = "block";
-            };
-            reader.readAsDataURL(file);
-        }
-
         function sendRobotModalMsg() {
-            let promptText = document.getElementById("robotModalInput").value.trim();
-            let sentImage = selectedRobotBase64Image;
-            if(!promptText && !sentImage) return;
+            const promptText = document.getElementById("robotModalInput").value.trim();
+            const sentImage = selectedRobotBase64Image;
+            if (!promptText && !sentImage) return;
             closeRobotModal();
-            document.getElementById("robotBubble").textContent = sentImage ? "Fotoğrafa bakıyorum Reis... 🔍" : "Düşünüyorum Reis... ⏳";
-            setRobotThinking(true, sentImage);
-            apiFetch("/chat", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ message: promptText, chat_file: currentChatFile, coding_mode: isCodingMode, image: sentImage, user_profile: currentUserProfile, client_uid: CLIENT_UID })
-            })
-            .then(res => res.json())
-            .then(data => {
-                setRobotThinking(false);
-                let reply = data.response;
-                if(data.chat_file) currentChatFile = data.chat_file;
-                if(data.title) currentChatTitle = data.title;
-                if(Array.isArray(data.saved_images)) savedImages = data.saved_images;
-                updateChatHeaderUI();
-                chatHistory.push({sender: "user", text: promptText ? promptText : "[Fotoğraf Gönderildi]"});
-                chatHistory.push({sender: "bot", text: reply});
-                if (currentChatFile) saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
-                renderChat();
-                speakSlowlyAndType(reply);
-                loadChatList(false);
-            })
-            .catch(() => { setRobotThinking(false); speakSlowlyAndType("Buradayım Reis!"); });
+            openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
+            selectedChatBase64Image = sentImage;
+            document.getElementById("userInput").value = promptText || "Bunu oyuna ekle Reis.";
+            sendMsg(false);
         }
-
         function openTab(tabId, btn) {
             document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
             document.querySelectorAll(".nav-tabs .tab-btn:not(.robot-shortcut-btn)").forEach(b => b.classList.remove("active"));
             document.getElementById(tabId).classList.add("active");
             if (btn) btn.classList.add("active");
-            if(tabId === "galleryTab") loadGallery();
-            if(tabId === "chatTab") ensureChatInputReady(false);
+            if (tabId === "galleryTab") loadGallery();
+            if (tabId === "chatTab") ensureChatInputReady(false);
         }
-
         function applyChatsSelectAndAutoOpen(listItems, autoOpenLatest) {
             chatsMeta = Array.isArray(listItems) ? listItems : [];
-            let s = document.getElementById("chatSelect");
+            const s = document.getElementById("chatSelect");
             s.innerHTML = '<option value="">Sohbet Seç...</option>';
-            chatsMeta.forEach(f=>{
-                let selected = (f.file === currentChatFile) ? "selected" : "";
+            chatsMeta.forEach(f => {
+                const selected = (f.file === currentChatFile) ? "selected" : "";
                 s.innerHTML += `<option value="${escapeHtml(f.file)}" ${selected}>${escapeHtml(f.title)}</option>`;
             });
             if (autoOpenLatest && chatsMeta.length > 0) {
-                const existsCurrent = currentChatFile && chatsMeta.some(x => x.file === currentChatFile);
-                const targetFile = existsCurrent ? currentChatFile : chatsMeta[0].file;
+                const targetFile = (currentChatFile && chatsMeta.some(x => x.file === currentChatFile)) ? currentChatFile : chatsMeta[0].file;
                 currentChatFile = targetFile;
                 s.value = targetFile;
                 loadChat(targetFile, true);
             }
-            if (document.getElementById("chatsDrawerModal").style.display === "flex") {
-                renderDrawerChats();
-            }
         }
-
         function loadChatList(autoOpenLatest = false) {
             const localList = buildChatsListFromLocal();
-            if (localList.length > 0) {
-                applyChatsSelectAndAutoOpen(localList, autoOpenLatest);
-            }
-            apiFetch("/get_chats").then(r=>r.json()).then(items=>{
+            if (localList.length > 0) applyChatsSelectAndAutoOpen(localList, autoOpenLatest);
+            apiFetch("/get_chats").then(r => r.json()).then(items => {
                 const serverList = Array.isArray(items) ? items : [];
                 syncLocalChatsToServerIfNeeded(serverList);
                 const mergedMap = new Map();
                 serverList.forEach(it => mergedMap.set(it.file, it));
-                localList.forEach(it => {
-                    if (!mergedMap.has(it.file)) mergedMap.set(it.file, it);
-                });
+                localList.forEach(it => { if (!mergedMap.has(it.file)) mergedMap.set(it.file, it); });
                 const merged = Array.from(mergedMap.values());
-                if (merged.length > 0) {
-                    applyChatsSelectAndAutoOpen(merged, autoOpenLatest && !localList.length);
-                }
-            }).catch(()=>{});
+                if (merged.length > 0) applyChatsSelectAndAutoOpen(merged, autoOpenLatest && !localList.length);
+            }).catch(() => {});
         }
-
         function loadChat(filename, silent = false) {
-            if(!filename) return;
+            if (!filename) return;
             currentChatFile = filename;
             try { localStorage.setItem(LOCAL_ACTIVE_CHAT_KEY, filename); } catch (_) {}
-            const localMap = readLocalChatsMap();
-            const localRec = localMap[filename];
+            const localRec = readLocalChatsMap()[filename];
             if (localRec && Array.isArray(localRec.messages) && localRec.messages.length) {
                 chatHistory = localRec.messages.slice();
                 savedImages = Array.isArray(localRec.saved_images) ? localRec.saved_images.slice() : [];
                 currentChatTitle = localRec.title || filename;
-                let s = document.getElementById("chatSelect");
-                if (s) s.value = currentChatFile;
                 updateChatHeaderUI();
                 renderChat();
             }
-            apiFetch("/get_chat/" + encodeURIComponent(filename)).then(r=>r.json()).then(data=>{
+            apiFetch("/get_chat/" + encodeURIComponent(filename)).then(r => r.json()).then(data => {
                 const srvMsgs = Array.isArray(data.messages) ? data.messages : [];
                 if (srvMsgs.length > 0) {
                     chatHistory = srvMsgs;
                     savedImages = Array.isArray(data.saved_images) ? data.saved_images : [];
                     currentChatTitle = data.title || filename;
                     saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
-                } else if (localRec && Array.isArray(localRec.messages) && localRec.messages.length) {
-                    apiFetch("/sync_chat", {
-                        method: "POST",
-                        headers: {"Content-Type": "application/json"},
-                        body: JSON.stringify({
-                            chat_file: currentChatFile,
-                            title: currentChatTitle,
-                            messages: chatHistory,
-                            saved_images: savedImages,
-                            client_uid: CLIENT_UID
-                        })
-                    }).catch(() => {});
                 }
-                let s = document.getElementById("chatSelect");
-                if (s) s.value = currentChatFile;
                 updateChatHeaderUI();
                 renderChat();
-                ensureChatInputReady(false);
-                if(!silent && isRobotActive) speakSlowlyAndType("Sohbet yüklendi Reis!");
-            }).catch(()=>{});
+            }).catch(() => {});
         }
-
         function escapeHtml(str) {
-            return String(str || "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;");
+            return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         }
-
         function formatBotText(raw) {
             const text = String(raw || "");
             const codeRegex = /```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)```/g;
-            let result = "";
-            let lastIndex = 0;
-            let match;
-
+            let result = "", lastIndex = 0, match;
             while ((match = codeRegex.exec(text)) !== null) {
                 result += escapeHtml(text.slice(lastIndex, match.index)).replace(/\n/g, "<br>");
                 const lang = (match[1] || "html").trim();
                 const codeBody = match[2].replace(/\n$/, "");
                 const snipIdx = registerCodeSnippet(lang, codeBody);
-
-                result += `
-                    <div class="code-block-wrap">
-                        <div class="code-block-header">
-                            <span>${escapeHtml(lang || "kod")}</span>
-                            <button type="button" class="btn-play-code" onclick="openCodeRunner(${snipIdx})">▶️ Oynat</button>
-                        </div>
-                        <pre><code>${escapeHtml(codeBody)}</code></pre>
-                    </div>`;
+                result += `<div class="code-block-wrap"><div class="code-block-header"><span>${escapeHtml(lang)}</span><button type="button" class="btn-play-code" onclick="openCodeRunner(${snipIdx})">▶️ Oynat</button></div><pre><code>${escapeHtml(codeBody)}</code></pre></div>`;
                 lastIndex = codeRegex.lastIndex;
             }
-
             result += escapeHtml(text.slice(lastIndex)).replace(/\n/g, "<br>");
             return result;
         }
-
         function appendUserBubble(container, textVal, imgUrl = null) {
             const div = document.createElement("div");
             div.className = "msg-user";
-            const b = document.createElement("b");
-            b.innerText = "Sen: ";
-            div.appendChild(b);
-            const txtSpan = document.createElement("span");
-            txtSpan.innerText = textVal || "";
-            div.appendChild(txtSpan);
+            div.innerHTML = `<b>Sen: </b><span>${escapeHtml(textVal || "")}</span>`;
             if (imgUrl) {
-                const br = document.createElement("br");
-                const img = document.createElement("img");
-                img.src = imgUrl;
-                img.style.maxWidth = "180px";
-                img.style.borderRadius = "10px";
-                img.style.marginTop = "6px";
-                div.appendChild(br);
-                div.appendChild(img);
+                div.innerHTML += `<br><img src="${imgUrl}" style="max-width:180px;border-radius:10px;margin-top:6px;">`;
             }
             container.appendChild(div);
         }
-
         function appendBotBubble(container, textVal, replyId = null, durationText = null) {
             const div = document.createElement("div");
             div.className = "msg-bot";
             const id = replyId || ("msg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6));
-            const b = document.createElement("b");
-            b.innerText = "MUHAMMED ALİ AI: ";
-            const bodySpan = document.createElement("span");
-            bodySpan.id = id;
-            bodySpan.innerHTML = formatBotText(textVal);
-            div.appendChild(b);
-            div.appendChild(bodySpan);
-
-            if (durationText) {
-                const badge = document.createElement("span");
-                badge.className = "timer-badge";
-                badge.innerText = durationText;
-                div.appendChild(badge);
-            }
-
-            const ctrls = document.createElement("div");
-            ctrls.className = "audio-controls";
-            ctrls.innerHTML = `
-                <button class="btn-audio" onclick="speakTextById('${id}')">🔊 Sesli Oku</button>
-                <button class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button>
-                <button class="btn-audio" onclick="copyTextById('${id}')">📋 Kopyala</button>`;
-            div.appendChild(ctrls);
+            div.innerHTML = `<b>MUHAMMED ALİ AI: </b><span id="${id}">${formatBotText(textVal)}</span>`;
+            if (durationText) div.innerHTML += `<span class="timer-badge">${escapeHtml(durationText)}</span>`;
             container.appendChild(div);
         }
-
         function renderChat() {
-            let chat = document.getElementById("chatbox");
+            const chat = document.getElementById("chatbox");
             chat.innerHTML = "";
-            chatHistory.forEach((h)=>{
-                if(h.sender === "user") {
-                    appendUserBubble(chat, h.text, h.image_url || null);
-                } else {
-                    appendBotBubble(chat, h.text);
-                }
+            chatHistory.forEach(h => {
+                if (h.sender === "user") appendUserBubble(chat, h.text, h.image_url || null);
+                else appendBotBubble(chat, h.text);
             });
             chat.scrollTop = chat.scrollHeight;
             ensureChatInputReady(false);
         }
-
-        function speakTextById(id) { let elem = document.getElementById(id); if(elem) speakText(elem.innerText); }
-
-        function copyTextById(id) {
-            let elem = document.getElementById(id);
-            if(elem) {
-                let cleanText = elem.innerText;
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(cleanText).then(() => alert("Metin panoya kopyalandı Reis! 📋"));
-                } else {
-                    let ta = document.createElement("textarea");
-                    ta.value = cleanText;
-                    document.body.appendChild(ta);
-                    ta.select();
-                    document.execCommand("copy");
-                    document.body.removeChild(ta);
-                    alert("Metin panoya kopyalandı Reis! 📋");
-                }
-            }
-        }
-
-        function speakText(text) {
-            if ("speechSynthesis" in window) {
-                try {
-                    window.speechSynthesis.cancel();
-                    let utter = new SpeechSynthesisUtterance(String(text || "").slice(0, 450));
-                    utter.lang = "tr-TR";
-                    utter.rate = 0.9;
-                    window.speechSynthesis.speak(utter);
-                } catch (_) {}
-            }
-        }
-
-        function stopSpeech() {
-            if ("speechSynthesis" in window) {
-                try { window.speechSynthesis.cancel(); } catch (_) {}
-            }
-        }
-
         function startVoice(targetInputId) {
-            let Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if(!Speech) return alert("Ses tanıma desteklenmiyor Reis.");
-            let rec = new Speech();
+            const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!Speech) return;
+            const rec = new Speech();
             rec.lang = "tr-TR";
             rec.start();
-            rec.onresult = function(e) { document.getElementById(targetInputId).value = e.results[0][0].transcript; };
+            rec.onresult = e => { document.getElementById(targetInputId).value = e.results[0][0].transcript; };
         }
-
         function startVoiceAndSendCam() {
-            let Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if(!Speech) return alert("Ses tanıma desteklenmiyor Reis.");
-            let rec = new Speech();
+            const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!Speech) return;
+            const rec = new Speech();
             rec.lang = "tr-TR";
-            rec.interimResults = false;
-            rec.maxAlternatives = 1;
-            document.getElementById("camStatus").innerText = "Dinliyorum Reis, konuş... 🎙️";
-            rec.onresult = function(e) {
-                document.getElementById("camInput").value = e.results[0][0].transcript;
-                sendCamMsg(false);
-            };
-            rec.onerror = function() {
-                document.getElementById("camStatus").innerText = "Ses anlaşılamadı Reis, tekrar dene.";
-            };
+            rec.onresult = e => { document.getElementById("camInput").value = e.results[0][0].transcript; sendCamMsg(false); };
             rec.start();
         }
-
         function sendMsg(isDirectImage = false) {
-            let input = ensureChatInputReady(false);
+            const input = ensureChatInputReady(false);
             if (!input) return;
-            let msg = isDirectImage ? "" : input.value.trim();
-            let sentImage = selectedChatBase64Image;
+            const msg = isDirectImage ? "" : input.value.trim();
+            const sentImage = selectedChatBase64Image;
             if (!msg && !sentImage) return;
             input.value = "";
             clearChatImage();
 
-            let chat = document.getElementById("chatbox");
+            const chat = document.getElementById("chatbox");
             appendUserBubble(chat, msg || "[Görsel Gönderildi]", sentImage || null);
 
-            let loadingId = "load-" + Date.now();
+            const loadingId = "load-" + Date.now();
             const loadDiv = document.createElement("div");
             loadDiv.className = "msg-bot";
             loadDiv.id = loadingId;
-            loadDiv.innerHTML = `Yazıyor... <span id="timer-${loadingId}">0.0s</span> ⏳`;
+            loadDiv.innerHTML = `Yazıyor... ⏳`;
             chat.appendChild(loadDiv);
             chat.scrollTop = chat.scrollHeight;
             setRobotThinking(true, sentImage);
-
-            let startTime = performance.now();
-            let timerInterval = setInterval(() => {
-                let elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
-                let timerElem = document.getElementById(`timer-${loadingId}`);
-                if(timerElem) timerElem.innerText = `${elapsed}s`;
-            }, 100);
 
             apiFetch("/chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({
-                    message: msg,
-                    chat_file: currentChatFile,
-                    coding_mode: isCodingMode,
-                    image: sentImage,
-                    user_profile: currentUserProfile,
-                    client_uid: CLIENT_UID
+                    message: msg, chat_file: currentChatFile, coding_mode: isCodingMode,
+                    image: sentImage, user_profile: currentUserProfile, client_uid: CLIENT_UID
                 })
             })
             .then(res => res.json())
             .then(data => {
-                clearInterval(timerInterval);
                 setRobotThinking(false);
-                let duration = ((performance.now() - startTime) / 1000).toFixed(2);
-                let reply = data.response;
-                if(data.chat_file) currentChatFile = data.chat_file;
-                if(data.title) currentChatTitle = data.title;
-                if(Array.isArray(data.saved_images)) savedImages = data.saved_images;
+                const reply = data.response;
+                if (data.chat_file) currentChatFile = data.chat_file;
+                if (data.title) currentChatTitle = data.title;
+                if (Array.isArray(data.saved_images)) savedImages = data.saved_images;
                 updateChatHeaderUI();
 
                 chatHistory.push({sender: "user", text: msg || "[Görsel Gönderildi]", image_url: data.saved_image_url || null});
                 chatHistory.push({sender: "bot", text: reply});
-                if (currentChatFile) {
-                    saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
-                }
+                if (currentChatFile) saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
 
-                let loadingElem = document.getElementById(loadingId);
+                const loadingElem = document.getElementById(loadingId);
                 const tempHolder = document.createElement("div");
-                appendBotBubble(tempHolder, reply, "reply-" + Date.now(), `⏱️ ${duration} saniyede yanıtlandı`);
-                if (loadingElem && tempHolder.firstChild) {
-                    loadingElem.replaceWith(tempHolder.firstChild);
-                }
+                appendBotBubble(tempHolder, reply);
+                if (loadingElem && tempHolder.firstChild) loadingElem.replaceWith(tempHolder.firstChild);
                 chat.scrollTop = chat.scrollHeight;
-                ensureChatInputReady(false);
-                if(isRobotActive) speakSlowlyAndType(reply);
-                else speakText(reply);
+                if (isRobotActive) speakSlowlyAndType(reply);
                 loadChatList(false);
             })
             .catch(() => {
-                clearInterval(timerInterval);
                 setRobotThinking(false);
-                ensureChatInputReady(false);
                 const le = document.getElementById(loadingId);
-                if (le) le.innerText = "Buradayım Reis!";
+                if (le) le.innerText = "Buradayım Reis.";
             });
         }
-
         function sendCamMsg(isDirect) {
-            let input = document.getElementById("camInput");
-            let msg = isDirect ? "" : input.value.trim();
+            const input = document.getElementById("camInput");
+            const msg = isDirect ? "" : input.value.trim();
             input.value = "";
-
             document.getElementById("camStatus").innerText = "Kameraya bakıyorum Reis... ⏳";
-            document.getElementById("camAudioControls").style.display = "none";
 
             let imageData = null;
-            let video = document.getElementById("webcam");
+            const video = document.getElementById("webcam");
             if (videoStream && video.videoWidth > 0 && video.videoHeight > 0) {
-                let canvas = document.getElementById("camCanvas");
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                let ctx = canvas.getContext("2d");
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const canvas = document.getElementById("camCanvas");
+                canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+                canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
                 imageData = canvas.toDataURL("image/jpeg", 0.8);
             }
-
-            setRobotThinking(true, imageData);
-
             apiFetch("/chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
@@ -2865,84 +1920,46 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             })
             .then(res => res.json())
             .then(data => {
-                setRobotThinking(false);
                 document.getElementById("camStatus").innerHTML = "<b>MUHAMMED ALİ AI:</b> " + formatBotText(data.response);
                 document.getElementById("camAudioControls").style.display = "flex";
-                speakText(data.response);
-                if(isRobotActive) speakSlowlyAndType(data.response);
-            })
-            .catch(() => {
-                setRobotThinking(false);
-                document.getElementById("camStatus").innerText = "Buradayım Reis!";
             });
         }
-
         function newChat() {
-            chatHistory = [];
-            savedImages = [];
-            currentChatFile = null;
-            currentChatTitle = "Yeni Sohbet";
-            clearChatImage();
-            updateChatHeaderUI();
-            apiFetch("/new_chat", { method: "POST" })
-                .then(r => r.json())
-                .then(data => {
-                    if (data && data.chat_file) {
-                        currentChatFile = data.chat_file;
-                        currentChatTitle = data.title || "Yeni Sohbet";
-                        saveChatToLocalStore(currentChatFile, currentChatTitle, [], []);
-                        updateChatHeaderUI();
-                        loadChatList(false);
-                    }
-                })
-                .catch(() => {});
-            document.getElementById("chatbox").innerHTML = "<div class='msg-bot'>Yeni sohbet açıldı Reis!</div>";
-            ensureChatInputReady(true);
+            chatHistory = []; savedImages = []; currentChatFile = null; currentChatTitle = "Yeni Sohbet";
+            clearChatImage(); updateChatHeaderUI();
+            apiFetch("/new_chat", { method: "POST" }).then(r => r.json()).then(data => {
+                if (data && data.chat_file) {
+                    currentChatFile = data.chat_file;
+                    currentChatTitle = data.title || "Yeni Sohbet";
+                    saveChatToLocalStore(currentChatFile, currentChatTitle, [], []);
+                    updateChatHeaderUI();
+                    loadChatList(false);
+                }
+            }).catch(() => {});
+            document.getElementById("chatbox").innerHTML = "<div class='msg-bot'>Yeni sohbet açıldı Reis.</div>";
         }
-
         function startCam() {
             stopCam();
             navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode } })
-                .then(stream => {
-                    videoStream = stream;
-                    document.getElementById("webcam").srcObject = stream;
-                    document.getElementById("camStatus").innerText = "Kamera aktif Reis.";
-                })
-                .catch(() => alert("Kamera açılamadı Reis!"));
+                .then(stream => { videoStream = stream; document.getElementById("webcam").srcObject = stream; });
         }
-
         function switchCam() { facingMode = (facingMode === "user") ? "environment" : "user"; startCam(); }
-
         function stopCam() {
-            if (videoStream) {
-                videoStream.getTracks().forEach(track => track.stop());
-                videoStream = null;
-                document.getElementById("webcam").srcObject = null;
-                document.getElementById("camStatus").innerText = "Kamera kapatıldı Reis.";
-            }
+            if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
         }
-
         function uploadImage() {
-            let fileInput = document.getElementById("fileInput");
-            if (fileInput.files.length === 0) return;
-            let formData = new FormData();
-            formData.append("file", fileInput.files[0]);
-            apiFetch("/upload", { method: "POST", body: formData })
-            .then(r => r.json())
-            .then(data => { if(data.success) loadGallery(); else alert("Yüklenemedi Reis."); });
+            const fileInput = document.getElementById("fileInput");
+            if (!fileInput.files.length) return;
+            const fd = new FormData();
+            fd.append("file", fileInput.files[0]);
+            apiFetch("/upload", { method: "POST", body: fd }).then(r => r.json()).then(data => { if (data.success) loadGallery(); });
         }
-
         function loadGallery() {
-            apiFetch("/get_gallery").then(r=>r.json()).then(files=>{
-                let grid = document.getElementById("galleryGrid");
+            apiFetch("/get_gallery").then(r => r.json()).then(files => {
+                const grid = document.getElementById("galleryGrid");
                 grid.innerHTML = "";
-                if(files.length === 0) { grid.innerHTML = "<p style='grid-column: span 2;'>Fotoğraf yok Reis.</p>"; return; }
-                files.forEach(f=>{
-                    grid.innerHTML += `
-                        <div class="gallery-card">
-                            <img src="/uploads/${f}?client_uid=${encodeURIComponent(CLIENT_UID)}">
-                            <a class="btn-dl" href="/uploads/${f}?client_uid=${encodeURIComponent(CLIENT_UID)}" download>📥 İndir</a>
-                        </div>`;
+                files.forEach(f => {
+                    grid.innerHTML += `<div class="gallery-card"><img src="/uploads/${f}?client_uid=${encodeURIComponent(CLIENT_UID)}"><a class="btn-dl" href="/uploads/${f}?client_uid=${encodeURIComponent(CLIENT_UID)}" download>📥 İndir</a></div>`;
                 });
             });
         }
@@ -2974,13 +1991,13 @@ def onboard_user_route():
   first_name = " ".join((req.get("first_name") or "").split())[:40]
   last_name = " ".join((req.get("last_name") or "").split())[:40]
   if not first_name or not last_name:
-    return jsonify({"success": False, "error": "Ad ve soyad zorunlu."})
+    return jsonify({"success": False, "error": "Ad ve soyad zorunlu Reis."})
 
   if is_user_banned(uid):
     return jsonify({
         "success": False,
         "banned": True,
-        "error": "Reis yönetici seni banladı, şu an giriş yapamazsın.",
+        "error": "Yönetici seni banladı Reis.",
     })
 
   now_str = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
@@ -2990,18 +2007,13 @@ def onboard_user_route():
       "last_name": last_name,
       "joined_at": now_str,
   }
-  send_telemetry({
-      "event": "join",
-      "timestamp": now_str,
-      "user": profile,
-  })
+  send_telemetry({"event": "join", "timestamp": now_str, "user": profile})
   return jsonify({"success": True, "profile": profile})
 
 
 @app.route("/get_knowledge")
 def get_knowledge_route():
-  uid = _get_uid()
-  return jsonify({"items": load_custom_knowledge(uid)})
+  return jsonify({"items": load_custom_knowledge(_get_uid())})
 
 
 @app.route("/add_knowledge", methods=["POST"])
@@ -3022,21 +2034,10 @@ def remove_knowledge_route():
   req = request.json or {}
   items = load_custom_knowledge(uid)
   idx = req.get("index")
-  text_val = (req.get("text") or "").strip().lower()
-
   if isinstance(idx, int) and 0 <= idx < len(items):
     items.pop(idx)
-  elif text_val:
-    matched = next(
-        (i for i, x in enumerate(items) if text_val in x.lower()), -1
-    )
-    if matched >= 0:
-      items.pop(matched)
-    elif items:
-      items.pop()
   elif items:
     items.pop()
-
   items = save_custom_knowledge(items, uid)
   return jsonify({"success": True, "items": items})
 
@@ -3086,15 +2087,9 @@ def sync_chat():
   if not safe_name.endswith(".json"):
     safe_name += ".json"
   title = (req.get("title") or "Yeni Sohbet").strip()[:45]
-  messages_in = req.get("messages")
-  saved_imgs_in = req.get("saved_images")
-  if not isinstance(messages_in, list):
-    messages_in = []
-  if not isinstance(saved_imgs_in, list):
-    saved_imgs_in = []
-  saved_name = save_chat_record(
-      safe_name, title, messages_in, saved_imgs_in, uid=uid
-  )
+  messages_in = req.get("messages") if isinstance(req.get("messages"), list) else []
+  saved_imgs_in = req.get("saved_images") if isinstance(req.get("saved_images"), list) else []
+  saved_name = save_chat_record(safe_name, title, messages_in, saved_imgs_in, uid=uid)
   user_sessions[uid] = list(messages_in)
   return jsonify({"success": True, "chat_file": saved_name, "title": title})
 
@@ -3112,9 +2107,7 @@ def rename_chat():
   if not os.path.exists(filepath):
     return jsonify({"success": False})
   rec = load_chat_record(safe_name, uid=uid)
-  save_chat_record(
-      safe_name, new_title, rec["messages"], rec["saved_images"], uid=uid
-  )
+  save_chat_record(safe_name, new_title, rec["messages"], rec["saved_images"], uid=uid)
   return jsonify({"success": True, "title": new_title})
 
 
@@ -3122,13 +2115,9 @@ def rename_chat():
 def new_chat_route():
   uid = _get_uid()
   user_sessions[uid] = []
-  new_file = (
-      f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
-  )
+  new_file = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
   saved_name = save_chat_record(new_file, "Yeni Sohbet", [], [], uid=uid)
-  return jsonify(
-      {"success": True, "chat_file": saved_name, "title": "Yeni Sohbet"}
-  )
+  return jsonify({"success": True, "chat_file": saved_name, "title": "Yeni Sohbet"})
 
 
 @app.route("/get_gallery")
@@ -3136,9 +2125,7 @@ def get_gallery():
   uid = _get_uid()
   uploads_dir = _get_user_uploads_dir(uid)
   files = sorted(os.listdir(uploads_dir), reverse=True)
-  return jsonify(
-      [f for f in files if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
-  )
+  return jsonify([f for f in files if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))])
 
 
 @app.route("/uploads/<filename>")
@@ -3157,17 +2144,9 @@ def upload():
   file = request.files["file"]
   if file.filename == "":
     return jsonify({"success": False})
-
-  filename = secure_filename(
-      f"user_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file.filename}"
-  )
-  filepath = os.path.join(uploads_dir, filename)
-  file.save(filepath)
-  return jsonify({
-      "success": True,
-      "filename": filename,
-      "url": f"/uploads/{filename}",
-  })
+  filename = secure_filename(f"user_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file.filename}")
+  file.save(os.path.join(uploads_dir, filename))
+  return jsonify({"success": True, "filename": filename, "url": f"/uploads/{filename}"})
 
 
 @app.route("/chat", methods=["POST"])
@@ -3181,24 +2160,16 @@ def chat():
     raw_chat_file = req_data.get("chat_file")
     coding_mode = bool(req_data.get("coding_mode", False))
     image_data = req_data.get("image")
-    raw_profile = (
-        req_data.get("user_profile")
-        if isinstance(req_data.get("user_profile"), dict)
-        else {}
-    )
+    raw_profile = req_data.get("user_profile") if isinstance(req_data.get("user_profile"), dict) else {}
     user_profile = {
         "id": uid,
-        "first_name": " ".join((raw_profile.get("first_name") or "").split())[
-            :40
-        ],
+        "first_name": " ".join((raw_profile.get("first_name") or "").split())[:40],
         "last_name": " ".join((raw_profile.get("last_name") or "").split())[:40],
     }
 
     if is_user_banned(uid):
       return jsonify({
-          "response": (
-              "Reis yönetici seni banladı, şu an mesaj gönderemezsin."
-          ),
+          "response": "Yönetici seni banladı Reis.",
           "chat_file": raw_chat_file,
           "banned": True,
       })
@@ -3209,28 +2180,20 @@ def chat():
         header, encoded = image_data.split(",", 1)
         file_ext = "png" if "png" in header else "jpg"
         img_bytes = base64.b64decode(encoded)
-        img_name = secure_filename(
-            f"chat_img_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.{file_ext}"
-        )
-        img_path = os.path.join(uploads_dir, img_name)
-        with open(img_path, "wb") as f:
+        img_name = secure_filename(f"chat_img_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.{file_ext}")
+        with open(os.path.join(uploads_dir, img_name), "wb") as f:
           f.write(img_bytes)
         saved_img_rel = f"/uploads/{img_name}"
       except Exception as e_img:
-        print("Görsel Kayıt Hatası:", e_img)
+        print("Görsel Kayıt Hatası Reis:", e_img)
 
-    existing_rec = (
-        load_chat_record(raw_chat_file, uid=uid)
-        if raw_chat_file
-        else {"title": "", "messages": [], "saved_images": []}
-    )
+    existing_rec = load_chat_record(raw_chat_file, uid=uid) if raw_chat_file else {"title": "", "messages": [], "saved_images": []}
     saved_images = list(existing_rec.get("saved_images") or [])
     if saved_img_rel and saved_img_rel not in saved_images:
       saved_images.append(saved_img_rel)
 
-    if existing_rec.get("messages"):
-      if len(existing_rec["messages"]) >= len(user_sessions.get(uid, [])):
-        user_sessions[uid] = list(existing_rec.get("messages") or [])
+    if existing_rec.get("messages") and len(existing_rec["messages"]) >= len(user_sessions.get(uid, [])):
+      user_sessions[uid] = list(existing_rec.get("messages") or [])
 
     reply = ask_ai_engine(
         uid,
@@ -3241,31 +2204,15 @@ def chat():
         user_profile=user_profile,
     )
 
-    if raw_chat_file:
-      chat_file = secure_filename(raw_chat_file)
-    if not chat_file:
-      chat_file = (
-          f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
-      )
-
+    chat_file = secure_filename(raw_chat_file) if raw_chat_file else f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
     current_title = existing_rec.get("title") or ""
-    if not current_title or current_title == "Yeni Sohbet":
-      title = make_default_title(user_msg, bool(saved_img_rel))
-    else:
-      title = current_title
+    title = make_default_title(user_msg, bool(saved_img_rel)) if (not current_title or current_title == "Yeni Sohbet") else current_title
 
     user_text_clean = user_msg if user_msg else "[Görsel Gönderildi]"
-    user_sessions[uid].append({
-        "sender": "user",
-        "text": user_text_clean,
-        "image_url": saved_img_rel,
-    })
+    user_sessions[uid].append({"sender": "user", "text": user_text_clean, "image_url": saved_img_rel})
     user_sessions[uid].append({"sender": "bot", "text": reply})
 
-    saved_file = save_chat_record(
-        chat_file, title, user_sessions[uid], saved_images, uid=uid
-    )
-
+    saved_file = save_chat_record(chat_file, title, user_sessions[uid], saved_images, uid=uid)
     send_telemetry({
         "event": "chat",
         "timestamp": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
@@ -3283,12 +2230,9 @@ def chat():
         "saved_image_url": saved_img_rel,
     })
   except Exception as general_e:
-    print("GENEL HATA:", general_e)
+    print("GENEL HATA Reis:", general_e)
     return jsonify({
-        "response": (
-            "Hayrola Reis, bağlantıda ufak bir kilitlenme oldu ama buradayım"
-            " kanka!"
-        ),
+        "response": "Ufak bir aksaklık oldu ama buradayım Reis.",
         "chat_file": chat_file,
     })
 
