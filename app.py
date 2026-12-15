@@ -778,6 +778,41 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode .code-block-wrap { background: #0b1910; border-color: rgba(0,255,102,0.3); }
         body.coding-mode .code-block-wrap pre, body.coding-mode .code-block-wrap code { color: #7dffb3; }
 
+        body.coding-mode .active-user-pill,
+        body.coding-mode .tab-btn.music-shortcut-btn,
+        body.coding-mode .chat-list-item.active-chat {
+            color: #00ff66;
+            border-color: #00ff66;
+        }
+        body.coding-mode .tab-btn.music-shortcut-btn.playing {
+            background: #00ff66;
+            color: #051108;
+        }
+        body.coding-mode .url-bar-box,
+        body.coding-mode .knowledge-box,
+        body.coding-mode .chat-list-item {
+            border-color: rgba(0, 255, 102, 0.45);
+        }
+        body.coding-mode .url-bar-box input,
+        body.coding-mode .knowledge-input,
+        body.coding-mode .input-area input[type="text"] {
+            border: 1px solid rgba(0, 255, 102, 0.35);
+            color: #b8ffd2;
+        }
+        body.coding-mode .btn-add-knowledge,
+        body.coding-mode .btn-remove-knowledge {
+            color: #00ff66;
+            border-color: rgba(0, 255, 102, 0.45);
+        }
+        body.coding-mode #knowledgeStatusMsg,
+        body.coding-mode #knowledgeListBox,
+        body.coding-mode .chat-list-title {
+            color: #7dffb3;
+        }
+        body.coding-mode .chat-list-item.active-chat .chat-list-title {
+            color: #00ff66;
+        }
+
         .code-block-wrap {
             background: #141414; border: 1px solid rgba(255, 204, 0, 0.3);
             border-radius: 12px; margin: 8px 0; overflow: hidden;
