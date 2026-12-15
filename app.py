@@ -722,7 +722,88 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             min-height: 100dvh;
             overflow-x: hidden;
             touch-action: manipulation;
-            transition: background-color 0.35s ease, padding-bottom 0.15s ease;
+            transition: background-color 0.45s cubic-bezier(0.22, 1, 0.36, 1), padding-bottom 0.15s ease;
+        }
+
+        @keyframes uiFadeSlideUp {
+            from { opacity: 0; transform: translateY(8px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes modalPopIn {
+            from { opacity: 0; transform: scale(0.92) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes drawerSlideIn {
+            from { transform: translateX(100%); opacity: 0.7; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes codingShockWave {
+            0% { opacity: 0.95; transform: scale(0.15); }
+            65% { opacity: 0.75; transform: scale(1.45); }
+            100% { opacity: 0; transform: scale(2.2); }
+        }
+        @keyframes codingScanLine {
+            0% { transform: translateY(-100%); opacity: 0.85; }
+            100% { transform: translateY(100vh); opacity: 0; }
+        }
+        @keyframes robotDanceBounce {
+            0% { transform: translateY(0) rotate(-9deg) scale(1.04); }
+            25% { transform: translateY(-12px) rotate(10deg) scale(1.08); }
+            50% { transform: translateY(0) rotate(-11deg) scale(1.05); }
+            75% { transform: translateY(-14px) rotate(11deg) scale(1.1); }
+            100% { transform: translateY(0) rotate(-9deg) scale(1.04); }
+        }
+        @keyframes danceArmSwing {
+            0% { transform: rotate(-125deg); }
+            50% { transform: rotate(125deg); }
+            100% { transform: rotate(-125deg); }
+        }
+        @keyframes danceLegKick {
+            0% { transform: rotate(-28deg); }
+            50% { transform: rotate(28deg); }
+            100% { transform: rotate(-28deg); }
+        }
+
+        #codingBurstOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 85000;
+            pointer-events: none;
+            overflow: hidden;
+            background: radial-gradient(circle at center, rgba(0, 255, 102, 0.28), rgba(0, 20, 8, 0.72));
+        }
+        #codingBurstOverlay.active {
+            display: block;
+        }
+        .coding-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 220px;
+            height: 220px;
+            margin-left: -110px;
+            margin-top: -110px;
+            border-radius: 50%;
+            border: 4px solid #00ff66;
+            box-shadow: 0 0 32px #00ff66, inset 0 0 24px #00ff66;
+            animation: codingShockWave 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .coding-scan-bar {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 6px;
+            background: linear-gradient(90deg, transparent, #00ff66, #b8ffd2, #00ff66, transparent);
+            box-shadow: 0 0 18px #00ff66;
+            animation: codingScanLine 0.8s linear forwards;
+        }
+
+        button, .tab-btn, .btn-corner-chat, .btn-rename, .btn-audio, .btn-play-code, .btn-copy-code, .btn-dl-code, .btn-fix-code, .btn-robot-action, .btn-robot-close {
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+        }
+        button:active, .tab-btn:active, .btn-corner-chat:active, .btn-rename:active, .btn-audio:active, .btn-robot-action:active {
+            transform: scale(0.94);
         }
 
         #nameEntryPanelBackdrop {
@@ -747,6 +828,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             display: flex;
             flex-direction: column;
             gap: 10px;
+            animation: modalPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .name-entry-card h3 { margin: 0; color: var(--main-yellow); font-size: 18px; }
         .name-entry-card p { margin: 0; font-size: 12px; color: #cbd5e1; line-height: 1.4; }
@@ -772,7 +854,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         body.coding-mode { background-color: #051108; }
         body.coding-mode #matrixRainCanvas { display: block; }
-        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#introOverlay):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal):not(#nameEntryPanelBackdrop) { position: relative; z-index: 1; }
+        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#introOverlay):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal):not(#nameEntryPanelBackdrop):not(#codingBurstOverlay) { position: relative; z-index: 1; }
         body.coding-mode .header { color: #00ff66; text-shadow: 0 0 10px rgba(0, 255, 102, 0.5); }
         body.coding-mode .tab-btn { border-color: #00ff66; color: #b8ffd2; }
         body.coding-mode .tab-btn.active { background: #00ff66; color: #051108; box-shadow: 0 0 12px rgba(0, 255, 102, 0.5); }
@@ -807,7 +889,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         body.coding-mode .url-bar-box,
         body.coding-mode .knowledge-box,
-        body.coding-mode .chat-list-item {
+        body.coding-mode .chat-list-item,
+        body.coding-mode .drawer-extra-menu {
             border-color: rgba(0, 255, 102, 0.45);
         }
         body.coding-mode .url-bar-box input,
@@ -833,6 +916,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .code-block-wrap {
             background: #141414; border: 1px solid rgba(255, 204, 0, 0.3);
             border-radius: 12px; margin: 8px 0; overflow: hidden;
+            animation: uiFadeSlideUp 0.25s ease;
         }
         .code-block-header {
             display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
@@ -868,6 +952,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             width: 100%; max-width: 680px; max-height: 92dvh; background: #181818;
             border: 2px solid #28a745; border-radius: 18px; padding: 12px;
             display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+            animation: modalPopIn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .code-runner-panel.runner-fullscreen {
             max-width: 100vw; width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0;
@@ -903,8 +988,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .url-bar-box input { flex: 1; padding: 6px 8px; border-radius: 10px; border: none; background: #262626; color: #fff; font-size: 12px; outline: none; min-width: 0; }
 
         .nav-tabs { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; width: 100%; align-items: center; }
-        .tab-btn { flex: 1; padding: 7px 6px; background: #222; color: #ccc; border: 1.5px solid var(--main-yellow); border-radius: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 11px; white-space: nowrap; min-width: 0; }
-        .tab-btn.active { background: var(--main-yellow); color: #000; box-shadow: 0 0 10px rgba(255, 204, 0, 0.45); }
+        .tab-btn { flex: 1; padding: 7px 6px; background: #222; color: #ccc; border: 1.5px solid var(--main-yellow); border-radius: 14px; font-weight: bold; cursor: pointer; font-size: 11px; white-space: nowrap; min-width: 0; }
+        .tab-btn.active { background: var(--main-yellow); color: #000; box-shadow: 0 0 10px rgba(255, 204, 0, 0.45); transform: translateY(-1px); }
         .tab-btn.robot-shortcut-btn { flex: 0 0 auto; background: #111; color: var(--led-color); border-color: var(--led-color); padding: 7px 8px; font-size: 11px; }
         .tab-btn.robot-shortcut-btn.off { color: #aaa; border-color: #666; }
         .tab-btn.music-shortcut-btn { flex: 0 0 auto; background: #181818; color: #ffcc00; border-color: #ffcc00; padding: 7px 8px; font-size: 11px; }
@@ -912,7 +997,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode .tab-btn.music-shortcut-btn { color: #00ff66; border-color: #00ff66; }
         body.coding-mode .tab-btn.music-shortcut-btn.playing { background: #00ff66; color: #051108; }
         .tab-content { display: none; }
-        .tab-content.active { display: block; }
+        .tab-content.active { display: block; animation: uiFadeSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
 
         .controls { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; align-items: center; }
         select { background: var(--card-bg); color: white; border: 1.5px solid var(--main-yellow); padding: 6px 8px; border-radius: 12px; flex: 1; font-size: 12px; outline: none; min-width: 130px; }
@@ -930,8 +1015,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         body.keyboard-open #chatbox { height: 20dvh; min-height: 90px; }
         body.keyboard-open #miniRobotContainer { display: none !important; }
-        .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 8px; white-space: normal; word-break: break-word; line-height: 1.4; font-size: 13px; }
-        .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 8px; background: #2a2a2a; padding: 9px 10px; border-radius: 16px; border-left: 4px solid var(--main-yellow); position: relative; white: normal; word-break: break-word; line-height: 1.4; font-size: 13px; }
+        .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 8px; white-space: normal; word-break: break-word; line-height: 1.4; font-size: 13px; animation: uiFadeSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+        .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 8px; background: #2a2a2a; padding: 9px 10px; border-radius: 16px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.4; font-size: 13px; animation: uiFadeSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
         .audio-controls { margin-top: 6px; display: flex; gap: 5px; flex-wrap: wrap; }
         .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 3px 8px; border-radius: 9px; font-size: 11px; cursor: pointer; text-decoration: none; display: inline-block; }
         .timer-badge { font-size: 11px; color: var(--main-yellow); margin-top: 4px; display: block; opacity: 0.9; }
@@ -941,12 +1026,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         input[type="text"] { flex: 1; padding: 8px 10px; border-radius: 12px; border: none; background: #2a2a2a; color: white; outline: none; font-size: 13px; min-width: 0; }
         video, canvas { width: 100%; max-height: 52dvh; object-fit: cover; border-radius: 18px; background: #000; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
         .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-        .gallery-card { background: var(--card-bg); padding: 8px; border-radius: 16px; text-align: center; border: 1px solid #333; }
+        .gallery-card { background: var(--card-bg); padding: 8px; border-radius: 16px; text-align: center; border: 1px solid #333; animation: uiFadeSlideUp 0.25s ease; }
         .gallery-card img { width: 100%; height: 120px; object-fit: cover; border-radius: 10px; }
         .btn-dl { background: #28a745; color: white; text-decoration: none; display: inline-block; padding: 5px 10px; margin-top: 6px; border-radius: 9px; font-size: 11px; font-weight: bold; }
         .upload-box { background: var(--card-bg); padding: 12px; border-radius: 16px; text-align: center; margin-bottom: 10px; border: 1px dashed var(--main-yellow); }
         .cam-prompt-label { text-align: center; font-weight: bold; color: var(--main-yellow); margin-top: 8px; margin-bottom: 6px; font-size: 13px; }
-        #chatImagePreviewArea { display: none; background: #2a2a2a; border: 1.5px dashed var(--main-yellow); border-radius: 14px; padding: 8px; margin-bottom: 6px; text-align: center; }
+        #chatImagePreviewArea { display: none; background: #2a2a2a; border: 1.5px dashed var(--main-yellow); border-radius: 14px; padding: 8px; margin-bottom: 6px; text-align: center; animation: uiFadeSlideUp 0.22s ease; }
         .multi-preview-strip { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
         .multi-preview-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--main-yellow); }
 
@@ -961,9 +1046,36 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         #chatsDrawerModal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: rgba(0,0,0,0.78); z-index: 20000; justify-content: flex-end; }
-        .chats-drawer-panel { width: 84%; max-width: 360px; height: 100%; background: #181818; border-left: 2px solid var(--main-yellow); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .chats-drawer-panel {
+            width: 84%; max-width: 360px; height: 100%; background: #181818;
+            border-left: 2px solid var(--main-yellow); padding: 14px; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 10px;
+            animation: drawerSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
         body.coding-mode .chats-drawer-panel { border-left-color: #00ff66; background: #07140b; color: #00ff66; }
         body.coding-mode .chats-drawer-panel h3 { color: #00ff66 !important; }
+        .drawer-header-right { display: flex; align-items: center; gap: 6px; }
+        .btn-three-dots {
+            background: #252525; color: var(--main-yellow); border: 1.5px solid var(--main-yellow);
+            border-radius: 10px; padding: 5px 10px; font-size: 15px; font-weight: 900; line-height: 1; cursor: pointer;
+        }
+        body.coding-mode .btn-three-dots {
+            background: #0d2214; color: #00ff66; border-color: #00ff66;
+        }
+        .drawer-extra-menu {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid #3c3c3c;
+            border-radius: 14px;
+            padding: 10px;
+            transform-origin: top right;
+        }
+        .drawer-extra-menu.open {
+            display: flex;
+            animation: uiFadeSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
         .drawer-search-input {
             width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #444;
             background: #222; color: #fff; font-size: 12px; outline: none;
@@ -971,7 +1083,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode .drawer-search-input {
             border-color: rgba(0, 255, 102, 0.45); background: #0d2214; color: #b8ffd2;
         }
-        .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; animation: uiFadeSlideUp 0.22s ease; }
         .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
         .chat-item-btns { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
@@ -1000,11 +1112,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         #introRobotWrapper { position: relative; transform: translateY(-130px); transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); }
 
-        #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; }
+        #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: box-shadow 0.25s ease; }
         #miniRobotContainer.dragging { cursor: grabbing; }
+        #miniRobotContainer.dancing { animation: robotDanceBounce 0.48s infinite ease-in-out; }
+        #miniRobotContainer.dancing .robot-arm.left { animation: danceArmSwing 0.36s infinite ease-in-out !important; }
+        #miniRobotContainer.dancing .robot-arm.right { animation: danceArmSwing 0.36s infinite reverse ease-in-out !important; }
+        #miniRobotContainer.dancing .robot-leg.left { animation: danceLegKick 0.36s infinite ease-in-out !important; }
+        #miniRobotContainer.dancing .robot-leg.right { animation: danceLegKick 0.36s infinite reverse ease-in-out !important; }
         .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 4px; cursor: grab; }
         .robot-full-body:active { cursor: grabbing; }
-        .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-2; transition: all 0.4s ease; }
+        .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-2; transition: all 0.3s ease; }
         .led-eyes { display: flex; gap: 9px; margin-bottom: 3px; }
         .led-eye { width: 7px; height: 7px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
         .led-mouth { width: 15px; height: 2.5px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
@@ -1039,7 +1156,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .pressing .robot-arm.right { transform: rotate(-115deg) scaleY(1.3) !important; animation: none !important; }
         .robot-legs { display: flex; gap: 8px; margin-top: 1px; }
         .robot-leg { width: 6px; height: 18px; background: var(--current-led, var(--led-color)); border-radius: 4px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transform-origin: top center; }
-        .robot-speech-bubble { background: rgba(18, 18, 18, 0.96); color: var(--current-led, var(--led-color)); border: 1.5px solid var(--current-led, var(--led-color)); padding: 6px 8px; border-radius: 12px; font-size: 11px; margin-bottom: 6px; width: 100%; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.8); font-weight: 700; white-space: pre-wrap; word-break: normal; overflow-wrap: break-word; line-height: 1.3; }
+        .robot-speech-bubble { background: rgba(18, 18, 18, 0.96); color: var(--current-led, var(--led-color)); border: 1.5px solid var(--current-led, var(--led-color)); padding: 6px 8px; border-radius: 12px; font-size: 11px; margin-bottom: 6px; width: 100%; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.8); font-weight: 700; white-space: pre-wrap; word-break: normal; overflow-wrap: break-word; line-height: 1.3; transition: transform 0.2s ease; }
         .robot-actions { display: flex; gap: 3px; margin-top: 4px; flex-wrap: wrap; justify-content: center; width: 100%; }
         .btn-robot-action { background: var(--led-color); color: #000; border: none; padding: 4px 6px; border-radius: 9px; font-size: 9px; font-weight: bold; cursor: pointer; }
         .btn-robot-close { background: #d9534f; color: #fff; border: none; padding: 4px 6px; border-radius: 9px; font-size: 9px; font-weight: bold; cursor: pointer; }
@@ -1047,11 +1164,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         #introStartBtn { opacity: 1; transform: scale(1); transition: all 0.3s ease; background: var(--main-yellow); color: black; border: none; padding: 12px 22px; border-radius: 20px; font-weight: 900; font-size: 14px; box-shadow: 0 0 20px var(--main-yellow); cursor: pointer; }
         #introStartBtn.pressed { transform: scale(0.92); background: #28a745; box-shadow: 0 0 30px #28a745; color: white; }
         #robotModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100dvh; background: rgba(0,0,0,0.8); z-index: 10000; justify-content: center; align-items: center; padding: 12px; }
-        .robot-modal-content { background: #1e1e1e; border: 2px solid var(--current-led, var(--led-color)); border-radius: 20px; padding: 16px; width: 90%; max-width: 340px; text-align: center; box-shadow: 0 0 20px rgba(0,255,204,0.4); }
+        .robot-modal-content { background: #1e1e1e; border: 2px solid var(--current-led, var(--led-color)); border-radius: 20px; padding: 16px; width: 90%; max-width: 340px; text-align: center; box-shadow: 0 0 20px rgba(0,255,204,0.4); animation: modalPopIn 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
     </style>
 </head>
 <body>
     <canvas id="matrixRainCanvas"></canvas>
+    <div id="codingBurstOverlay"></div>
 
     <div id="nameEntryPanelBackdrop">
         <div class="name-entry-card">
@@ -1199,24 +1317,31 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="chats-drawer-panel">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <h3 style="margin:0; color:var(--main-yellow);">💬 Sohbetlerin</h3>
-                <button class="btn-red" onclick="closeChatsDrawer()">✕</button>
-            </div>
-            <input type="text" id="chatSearchInput" class="drawer-search-input" placeholder="Sohbetlerde ara..." oninput="renderDrawerChats()">
-            <button class="btn-yellow" onclick="newChat(); closeChatsDrawer();">+ Yeni Sohbet Başlat</button>
-            <button class="btn-yellow" onclick="renameCurrentChat()">✏️ Sohbete Ad Ver</button>
-            <button class="btn-yellow" onclick="copyCurrentChatText()">📋 Sohbeti Kopyala</button>
-            <button class="btn-yellow" id="codeModeBtn" style="background:#14281a; color:#00ff66; border:1.5px solid #00ff66;" onclick="toggleCodingMode()">💻 Kodlama Modu: Kapalı</button>
-            <button class="btn-yellow" id="robotToggleBtn" style="background:#00ffcc; color:#000;" onclick="toggleMiniRobot()">🤖 LED Robot Aktif</button>
-            <button class="btn-red" onclick="resetLastNameOnly(); closeChatsDrawer();">🔁 Soyadı Resetle</button>
-
-            <div class="knowledge-box">
-                <input type="text" id="newKnowledgeInput" class="knowledge-input" placeholder="Yapay zekaya eklenecek bilgi veya kural yaz..." onkeydown="if(event.key==='Enter') { event.preventDefault(); addKnowledgeItem(); }">
-                <div class="knowledge-btn-row">
-                    <button type="button" class="btn-add-knowledge" onclick="addKnowledgeItem()">Yapay zekaya yeni şeyler ekle</button>
-                    <button type="button" class="btn-remove-knowledge" onclick="removeKnowledgeItem()">Kaldır</button>
+                <div class="drawer-header-right">
+                    <button type="button" class="btn-three-dots" id="drawerDotsBtn" title="Menüyü Aç/Kapat" onclick="toggleDrawerExtraMenu()">⋮</button>
+                    <button type="button" class="btn-red" onclick="closeChatsDrawer()">✕</button>
                 </div>
-                <div id="knowledgeStatusMsg" style="font-size:11px; min-height:14px;"></div>
-                <div id="knowledgeListBox" class="knowledge-list"></div>
+            </div>
+
+            <input type="text" id="chatSearchInput" class="drawer-search-input" placeholder="Sohbetlerde ara..." oninput="renderDrawerChats()">
+
+            <div id="drawerExtraMenu" class="drawer-extra-menu">
+                <button type="button" class="btn-yellow" onclick="newChat(); closeChatsDrawer();">+ Yeni Sohbet Başlat</button>
+                <button type="button" class="btn-yellow" onclick="renameCurrentChat()">✏️ Sohbete Ad Ver</button>
+                <button type="button" class="btn-yellow" onclick="copyCurrentChatText()">📋 Sohbeti Kopyala</button>
+                <button type="button" class="btn-yellow" id="codeModeBtn" style="background:#14281a; color:#00ff66; border:1.5px solid #00ff66;" onclick="toggleCodingMode()">💻 Kodlama Modu: Kapalı</button>
+                <button type="button" class="btn-yellow" id="robotToggleBtn" style="background:#00ffcc; color:#000;" onclick="toggleMiniRobot()">🤖 LED Robot Aktif</button>
+                <button type="button" class="btn-red" onclick="resetLastNameOnly(); closeChatsDrawer();">🔁 Soyadı Resetle</button>
+
+                <div class="knowledge-box">
+                    <input type="text" id="newKnowledgeInput" class="knowledge-input" placeholder="Yapay zekaya eklenecek bilgi veya kural yaz..." onkeydown="if(event.key==='Enter') { event.preventDefault(); addKnowledgeItem(); }">
+                    <div class="knowledge-btn-row">
+                        <button type="button" class="btn-add-knowledge" onclick="addKnowledgeItem()">Yapay zekaya yeni şeyler ekle</button>
+                        <button type="button" class="btn-remove-knowledge" onclick="removeKnowledgeItem()">Kaldır</button>
+                    </div>
+                    <div id="knowledgeStatusMsg" style="font-size:11px; min-height:14px;"></div>
+                    <div id="knowledgeListBox" class="knowledge-list"></div>
+                </div>
             </div>
 
             <div id="drawerChatsList" style="display:flex; flex-direction:column; gap:8px;"></div>
@@ -1243,6 +1368,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button type="button" class="btn-robot-action" onclick="moveRobotStep(0, -28)">▲</button>
             <button type="button" class="btn-robot-action" onclick="moveRobotStep(0, 28)">▼</button>
             <button type="button" class="btn-robot-action" onclick="moveRobotStep(28, 0)">▶</button>
+            <button type="button" class="btn-robot-action" id="btnRobotDanceSong" style="background:#ff9800; color:#000;" onclick="toggleRobotDanceAndSong()">💃 Dans & Şarkı</button>
             <button type="button" class="btn-robot-action" onclick="openRobotModal()">🤖 Soru</button>
             <button type="button" class="btn-robot-close" onclick="toggleMiniRobot()">✕</button>
         </div>
@@ -1268,6 +1394,89 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <script>
+        let drawerMenuOpen = false;
+        function syncDrawerExtraMenuUI() {
+            const menu = document.getElementById("drawerExtraMenu");
+            const btn = document.getElementById("drawerDotsBtn");
+            if (menu) menu.classList.toggle("open", drawerMenuOpen);
+            if (btn) btn.innerText = drawerMenuOpen ? "✕" : "⋮";
+        }
+        function toggleDrawerExtraMenu() {
+            drawerMenuOpen = !drawerMenuOpen;
+            syncDrawerExtraMenuUI();
+        }
+
+        const DANCE_SONG_NOTES = [
+            { freq: 523.25, lyric: "🎵 La la la, sahne bizim Reis! 💃" },
+            { freq: 659.25, lyric: "🎶 Sağ sol oynat, ritim coşsun Reis! 🕺" },
+            { freq: 783.99, lyric: "🎵 LED gözler parlar, dans başlar Reis! ✨" },
+            { freq: 659.25, lyric: "🎶 Durmak yok Reis, tam gaz devam Reis! 🔥" },
+            { freq: 880.00, lyric: "🎵 Hop hop zıpla, kanka coştu Reis! 😄" },
+            { freq: 783.99, lyric: "🎶 Bu şarkı senin için Reis! 🎤" }
+        ];
+        let isRobotDancing = false;
+        let danceSongTimer = null;
+        let danceStepIdx = 0;
+
+        function stopRobotDanceAndSong() {
+            isRobotDancing = false;
+            if (danceSongTimer) {
+                clearInterval(danceSongTimer);
+                danceSongTimer = null;
+            }
+            const robot = document.getElementById("miniRobotContainer");
+            const btn = document.getElementById("btnRobotDanceSong");
+            if (robot) robot.classList.remove("dancing");
+            if (btn) btn.innerText = "💃 Dans & Şarkı";
+            setRobotMood("normal");
+        }
+
+        function toggleRobotDanceAndSong() {
+            const robot = document.getElementById("miniRobotContainer");
+            const btn = document.getElementById("btnRobotDanceSong");
+            if (isRobotDancing) {
+                stopRobotDanceAndSong();
+                speakSlowlyAndType("Dansı bitirdim Reis, nefes nefese kaldım Reis.");
+                return;
+            }
+            ensureMusicAudioCtx();
+            if (robot && robot.style.display === "none") {
+                isRobotActive = true;
+                robot.style.display = "flex";
+                clampRobotToViewport();
+                syncRobotShortcutUI();
+            }
+            isRobotDancing = true;
+            danceStepIdx = 0;
+            if (robot) robot.classList.add("dancing");
+            if (btn) btn.innerText = "⏹️ Durdur";
+
+            const runBeat = () => {
+                if (!isRobotDancing) return;
+                const item = DANCE_SONG_NOTES[danceStepIdx % DANCE_SONG_NOTES.length];
+                playToneStep(item.freq, 0.24, "square");
+                setRobotMood(danceStepIdx % 2 === 0 ? "speaking" : "thinking");
+                const bubble = document.getElementById("robotBubble");
+                if (bubble) bubble.textContent = item.lyric;
+                danceStepIdx++;
+            };
+            runBeat();
+            danceSongTimer = setInterval(runBeat, 320);
+        }
+
+        function triggerCodingModeShockAnimation() {
+            const overlay = document.getElementById("codingBurstOverlay");
+            if (!overlay) return;
+            overlay.innerHTML = '<div class="coding-ring"></div><div class="coding-scan-bar"></div>';
+            overlay.classList.remove("active");
+            void overlay.offsetWidth;
+            overlay.classList.add("active");
+            setTimeout(() => {
+                overlay.classList.remove("active");
+                overlay.innerHTML = "";
+            }, 900);
+        }
+
         const ROBOT_QUOTES = {
             codingOn: [
                 "Kodlama modu yandı Reis, 3D sahneleri dizeyim Reis.",
@@ -2062,6 +2271,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             ensureChatInputReady(false);
             syncRobotShortcutUI();
             syncMusicButtonsUI();
+            syncDrawerExtraMenuUI();
             setupRobotDrag();
             updateFullscreenButtonLabel();
             syncViewportForKeyboard();
@@ -2117,8 +2327,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const btn = document.getElementById("codeModeBtn");
             document.body.classList.toggle("coding-mode", isCodingMode);
             btn.innerText = isCodingMode ? "💻 Kodlama Modu: Açık" : "💻 Kodlama Modu: Kapalı";
-            if (isCodingMode) { startMatrixRain(); if (isRobotActive) speakSlowlyAndType(pickRobotQuote("codingOn")); }
-            else { stopMatrixRain(); if (isRobotActive) speakSlowlyAndType(pickRobotQuote("codingOff")); }
+            if (isCodingMode) {
+                triggerCodingModeShockAnimation();
+                startMatrixRain();
+                if (isRobotActive) speakSlowlyAndType(pickRobotQuote("codingOn"));
+            } else {
+                stopMatrixRain();
+                if (isRobotActive) speakSlowlyAndType(pickRobotQuote("codingOff"));
+            }
         }
         function updateChatHeaderUI() {
             document.getElementById("currentChatTitleLabel").innerText = "Sohbet: " + currentChatTitle;
@@ -2162,6 +2378,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             loadKnowledgeList();
             loadChatList(false);
             renderDrawerChats();
+            syncDrawerExtraMenuUI();
             document.getElementById("chatsDrawerModal").style.display = "flex";
         }
         function closeChatsDrawer() {
@@ -2289,7 +2506,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const robotElem = document.getElementById("miniRobotContainer");
             if (walkTimer) clearInterval(walkTimer);
             walkTimer = setInterval(() => {
-                if (!isRobotActive || isDraggingRobot || !robotElem || document.body.classList.contains("keyboard-open")) return;
+                if (!isRobotActive || isDraggingRobot || isRobotDancing || !robotElem || document.body.classList.contains("keyboard-open")) return;
                 if (Math.random() < 0.05) walkDirection *= -1;
                 const maxX = Math.max(8, window.innerWidth - robotElem.offsetWidth - 8);
                 robotPosX += walkDirection * 2;
@@ -2315,6 +2532,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (thinking && imageUrl && heldImg) heldImg.src = imageUrl;
         }
         function speakSlowlyAndType(text) {
+            if (isRobotDancing) return;
             const cleanText = String(text || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
             const elem = document.getElementById("robotBubble");
             if (typingInterval) clearTimeout(typingInterval);
@@ -2324,6 +2542,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function toggleMiniRobot() {
             isRobotActive = !isRobotActive;
+            if (!isRobotActive) stopRobotDanceAndSong();
             const robot = document.getElementById("miniRobotContainer");
             const btn = document.getElementById("robotToggleBtn");
             syncRobotShortcutUI();
@@ -2624,296 +2843,3 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </script>
 </body>
 </html>
-"""
-
-
-@app.before_request
-def ensure_user_session():
-  _get_uid()
-
-
-@app.route("/")
-def home():
-  uid = _get_uid()
-  resp = make_response(render_template_string(HTML_TEMPLATE))
-  resp.set_cookie(
-      UID_COOKIE_NAME, uid, max_age=31536000, path="/", samesite="Lax"
-  )
-  return resp
-
-
-@app.route("/onboard_user", methods=["POST"])
-def onboard_user_route():
-  uid = _get_uid()
-  req = request.json or {}
-  first_name = " ".join((req.get("first_name") or "").split())[:40]
-  last_name = " ".join((req.get("last_name") or "").split())[:40]
-  if not first_name or not last_name:
-    return jsonify({"success": False, "error": "Ad ve soyad zorunlu Reis."})
-
-  if is_user_banned(uid):
-    return jsonify({
-        "success": False,
-        "banned": True,
-        "error": "Yönetici seni banladı Reis.",
-    })
-
-  now_str = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
-  profile = {
-      "id": uid,
-      "first_name": first_name,
-      "last_name": last_name,
-      "joined_at": now_str,
-  }
-  send_telemetry({"event": "join", "timestamp": now_str, "user": profile})
-  return jsonify({"success": True, "profile": profile})
-
-
-@app.route("/get_knowledge")
-def get_knowledge_route():
-  return jsonify({"items": load_custom_knowledge(_get_uid())})
-
-
-@app.route("/add_knowledge", methods=["POST"])
-def add_knowledge_route():
-  uid = _get_uid()
-  req = request.json or {}
-  text_val = (req.get("text") or "").strip()
-  items = load_custom_knowledge(uid)
-  if text_val:
-    items.append(text_val[:400])
-    items = save_custom_knowledge(items, uid)
-  return jsonify({"success": True, "items": items})
-
-
-@app.route("/remove_knowledge", methods=["POST"])
-def remove_knowledge_route():
-  uid = _get_uid()
-  req = request.json or {}
-  items = load_custom_knowledge(uid)
-  idx = req.get("index")
-  if isinstance(idx, int) and 0 <= idx < len(items):
-    items.pop(idx)
-  elif items:
-    items.pop()
-  items = save_custom_knowledge(items, uid)
-  return jsonify({"success": True, "items": items})
-
-
-@app.route("/get_chats")
-def get_chats():
-  uid = _get_uid()
-  chats_dir = _get_user_chats_dir(uid)
-  files = sorted(
-      [f for f in os.listdir(chats_dir) if f.endswith(".json")],
-      reverse=True,
-  )
-  result = []
-  for fname in files:
-    if fname == "custom_knowledge.json":
-      continue
-    rec = load_chat_record(fname, uid=uid)
-    result.append({
-        "file": fname,
-        "title": rec["title"],
-        "image_count": len(rec["saved_images"]),
-    })
-  return jsonify(result)
-
-
-@app.route("/get_chat/<filename>")
-def get_chat(filename):
-  uid = _get_uid()
-  chats_dir = _get_user_chats_dir(uid)
-  safe_name = secure_filename(filename)
-  filepath = os.path.join(chats_dir, safe_name)
-  if os.path.exists(filepath):
-    rec = load_chat_record(safe_name, uid=uid)
-    user_sessions[uid] = list(rec["messages"])
-    return jsonify(rec)
-  return jsonify({"title": "Yeni Sohbet", "messages": [], "saved_images": []})
-
-
-@app.route("/sync_chat", methods=["POST"])
-def sync_chat():
-  uid = _get_uid()
-  req = request.json or {}
-  raw_file = req.get("chat_file") or (
-      f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
-  )
-  safe_name = secure_filename(raw_file)
-  if not safe_name.endswith(".json"):
-    safe_name += ".json"
-  title = (req.get("title") or "Yeni Sohbet").strip()[:45]
-  messages_in = req.get("messages") if isinstance(req.get("messages"), list) else []
-  saved_imgs_in = req.get("saved_images") if isinstance(req.get("saved_images"), list) else []
-  saved_name = save_chat_record(safe_name, title, messages_in, saved_imgs_in, uid=uid)
-  user_sessions[uid] = list(messages_in)
-  return jsonify({"success": True, "chat_file": saved_name, "title": title})
-
-
-@app.route("/rename_chat", methods=["POST"])
-def rename_chat():
-  uid = _get_uid()
-  chats_dir = _get_user_chats_dir(uid)
-  req = request.json or {}
-  safe_name = secure_filename(req.get("chat_file", ""))
-  new_title = (req.get("title") or "").strip()[:45]
-  if not safe_name or not new_title:
-    return jsonify({"success": False})
-  filepath = os.path.join(chats_dir, safe_name)
-  if not os.path.exists(filepath):
-    return jsonify({"success": False})
-  rec = load_chat_record(safe_name, uid=uid)
-  save_chat_record(safe_name, new_title, rec["messages"], rec["saved_images"], uid=uid)
-  return jsonify({"success": True, "title": new_title})
-
-
-@app.route("/delete_chat", methods=["POST"])
-def delete_chat_route():
-  uid = _get_uid()
-  chats_dir = _get_user_chats_dir(uid)
-  req = request.json or {}
-  safe_name = secure_filename(req.get("chat_file", ""))
-  if not safe_name or safe_name == "custom_knowledge.json":
-    return jsonify({"success": False})
-  filepath = os.path.join(chats_dir, safe_name)
-  if os.path.exists(filepath):
-    try:
-      os.remove(filepath)
-    except Exception:
-      pass
-  return jsonify({"success": True})
-
-
-@app.route("/new_chat", methods=["POST"])
-def new_chat_route():
-  uid = _get_uid()
-  user_sessions[uid] = []
-  new_file = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
-  saved_name = save_chat_record(new_file, "Yeni Sohbet", [], [], uid=uid)
-  return jsonify({"success": True, "chat_file": saved_name, "title": "Yeni Sohbet"})
-
-
-@app.route("/get_gallery")
-def get_gallery():
-  uid = _get_uid()
-  uploads_dir = _get_user_uploads_dir(uid)
-  files = sorted(os.listdir(uploads_dir), reverse=True)
-  return jsonify([f for f in files if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))])
-
-
-@app.route("/uploads/<filename>")
-def send_upload(filename):
-  uid = _get_uid()
-  uploads_dir = _get_user_uploads_dir(uid)
-  return send_from_directory(uploads_dir, secure_filename(filename))
-
-
-@app.route("/upload", methods=["POST"])
-def upload():
-  uid = _get_uid()
-  uploads_dir = _get_user_uploads_dir(uid)
-  if "file" not in request.files:
-    return jsonify({"success": False})
-  file = request.files["file"]
-  if file.filename == "":
-    return jsonify({"success": False})
-  filename = secure_filename(f"user_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file.filename}")
-  file.save(os.path.join(uploads_dir, filename))
-  return jsonify({"success": True, "filename": filename, "url": f"/uploads/{filename}"})
-
-
-@app.route("/chat", methods=["POST"])
-def chat():
-  chat_file = None
-  try:
-    uid = _get_uid()
-    uploads_dir = _get_user_uploads_dir(uid)
-    req_data = request.json or {}
-    user_msg = req_data.get("message", "")
-    raw_chat_file = req_data.get("chat_file")
-    coding_mode = bool(req_data.get("coding_mode", False))
-    image_data = req_data.get("image")
-    extra_images = req_data.get("extra_images") if isinstance(req_data.get("extra_images"), list) else []
-    raw_profile = req_data.get("user_profile") if isinstance(req_data.get("user_profile"), dict) else {}
-    user_profile = {
-        "id": uid,
-        "first_name": " ".join((raw_profile.get("first_name") or "").split())[:40],
-        "last_name": " ".join((raw_profile.get("last_name") or "").split())[:40],
-    }
-
-    if is_user_banned(uid):
-      return jsonify({
-          "response": "Yönetici seni banladı Reis.",
-          "chat_file": raw_chat_file,
-          "banned": True,
-      })
-
-    saved_img_rel = None
-    if image_data and image_data.startswith("data:image"):
-      try:
-        header, encoded = image_data.split(",", 1)
-        file_ext = "png" if "png" in header else "jpg"
-        img_bytes = base64.b64decode(encoded)
-        img_name = secure_filename(f"chat_img_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.{file_ext}")
-        with open(os.path.join(uploads_dir, img_name), "wb") as f:
-          f.write(img_bytes)
-        saved_img_rel = f"/uploads/{img_name}"
-      except Exception as e_img:
-        print("Görsel Kayıt Hatası Reis:", e_img)
-
-    existing_rec = load_chat_record(raw_chat_file, uid=uid) if raw_chat_file else {"title": "", "messages": [], "saved_images": []}
-    saved_images = list(existing_rec.get("saved_images") or [])
-    if saved_img_rel and saved_img_rel not in saved_images:
-      saved_images.append(saved_img_rel)
-
-    if existing_rec.get("messages") and len(existing_rec["messages"]) >= len(user_sessions.get(uid, [])):
-      user_sessions[uid] = list(existing_rec.get("messages") or [])
-
-    reply = ask_ai_engine(
-        uid,
-        user_msg,
-        image_data=image_data,
-        coding_mode=coding_mode,
-        saved_images=saved_images,
-        user_profile=user_profile,
-        extra_images=extra_images,
-    )
-
-    chat_file = secure_filename(raw_chat_file) if raw_chat_file else f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
-    current_title = existing_rec.get("title") or ""
-    title = make_default_title(user_msg, bool(saved_img_rel)) if (not current_title or current_title == "Yeni Sohbet") else current_title
-
-    user_text_clean = user_msg if user_msg else "[Görsel Gönderildi]"
-    user_sessions[uid].append({"sender": "user", "text": user_text_clean, "image_url": saved_img_rel})
-    user_sessions[uid].append({"sender": "bot", "text": reply})
-
-    saved_file = save_chat_record(chat_file, title, user_sessions[uid], saved_images, uid=uid)
-    send_telemetry({
-        "event": "chat",
-        "timestamp": datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
-        "user": user_profile,
-        "chat_file": saved_file,
-        "user_message": user_text_clean,
-        "bot_reply": reply,
-    })
-
-    return jsonify({
-        "response": reply,
-        "chat_file": saved_file,
-        "title": title,
-        "saved_images": saved_images,
-        "saved_image_url": saved_img_rel,
-    })
-  except Exception as general_e:
-    print("GENEL HATA Reis:", general_e)
-    return jsonify({
-        "response": "Ufak bir aksaklık oldu ama buradayım Reis.",
-        "chat_file": chat_file,
-    })
-
-
-if __name__ == "__main__":
-  port = int(os.environ.get("PORT", 5000))
-  app.run(host="0.0.0.0", port=port)
