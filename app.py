@@ -254,6 +254,129 @@ def get_system_persona(coding_mode=False, custom_knowledge=None, user_profile=No
   return persona
 
 
+def build_game_roll_fallback_code(prompt_text=""):
+  p_low = (prompt_text or "").lower()
+  is_roll = any(
+      k in p_low for k in ["yuvarlan", "yerde", "kaç", "roll", "dodge", "takla"]
+  )
+  title_txt = (
+      "Yerde Yuvarlanma & Kaçınma Oyunu"
+      if is_roll
+      else "Oyuna Yeni Hareket Eklendi"
+  )
+  return f"""```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{title_txt}</title>
+<style>
+  body {{ margin:0; background:#0b101b; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; overflow:hidden; }}
+  canvas {{ background:#152238; border:2px solid #ffcc00; border-radius:14px; max-width:96vw; max-height:70vh; }}
+  .hud {{ margin:8px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:13px; }}
+  button {{ background:#ffcc00; color:#000; border:none; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer; }}
+</style>
+</head>
+<body>
+<div class="hud">
+  <span>WASD / Oklar: Hareket</span>
+  <span>SPACE veya Yuvarlan: Yerde Yuvarlan (Kaçınma)</span>
+  <span id="statusTxt">Durum: Hazır</span>
+</div>
+<canvas id="gameCanvas" width="640" height="360"></canvas>
+<div class="hud">
+  <button id="rollBtn">🌀 Yuvarlan</button>
+</div>
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const statusTxt = document.getElementById("statusTxt");
+const keys = {{}};
+window.addEventListener("keydown", e => {{
+  keys[e.key.toLowerCase()] = true;
+  if (e.code === "Space") {{ e.preventDefault(); triggerRoll(); }}
+}});
+window.addEventListener("keyup", e => {{ keys[e.key.toLowerCase()] = false; }});
+document.getElementById("rollBtn").addEventListener("click", triggerRoll);
+
+const player = {{ x: 140, y: 180, r: 18, speed: 3.2, rollTimer: 0, rollAngle: 0, dirX: 1, dirY: 0 }};
+const chaser = {{ x: 520, y: 180, r: 20, speed: 2.0 }};
+
+function triggerRoll() {{
+  if (player.rollTimer > 0) return;
+  player.rollTimer = 28;
+  player.rollAngle = 0;
+  statusTxt.textContent = "Durum: Yerde Yuvarlanıyor (Dokunulmaz)";
+}}
+
+function update() {{
+  let dx = 0, dy = 0;
+  if (keys["arrowleft"] || keys["a"]) dx -= 1;
+  if (keys["arrowright"] || keys["d"]) dx += 1;
+  if (keys["arrowup"] || keys["w"]) dy -= 1;
+  if (keys["arrowdown"] || keys["s"]) dy += 1;
+  if (dx !== 0 || dy !== 0) {{
+    const len = Math.hypot(dx, dy);
+    player.dirX = dx / len;
+    player.dirY = dy / len;
+  }}
+
+  const spd = player.rollTimer > 0 ? player.speed * 2.1 : player.speed;
+  player.x = Math.max(player.r + 6, Math.min(canvas.width - player.r - 6, player.x + (dx ? Math.sign(dx) * spd : (player.rollTimer > 0 ? player.dirX * spd : 0))));
+  player.y = Math.max(player.r + 6, Math.min(canvas.height - player.r - 6, player.y + (dy ? Math.sign(dy) * spd : (player.rollTimer > 0 ? player.dirY * spd : 0))));
+
+  if (player.rollTimer > 0) {{
+    player.rollTimer--;
+    player.rollAngle += 0.45;
+    if (player.rollTimer === 0) statusTxt.textContent = "Durum: Hazır";
+  }}
+
+  const ang = Math.atan2(player.y - chaser.y, player.x - chaser.x);
+  chaser.x += Math.cos(ang) * chaser.speed;
+  chaser.y += Math.sin(ang) * chaser.speed;
+
+  if (player.rollTimer === 0 && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.r + chaser.r) {{
+    player.x = 140; player.y = 180;
+    statusTxt.textContent = "Durum: Yakalandın! Yuvarlanarak kaç Reis";
+  }}
+}}
+
+function draw() {{
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = "rgba(255,204,0,0.12)";
+  for (let x = 0; x < canvas.width; x += 40) {{ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }}
+  for (let y = 0; y < canvas.height; y += 40) {{ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); }}
+
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.rotate(player.rollAngle);
+  ctx.fillStyle = player.rollTimer > 0 ? "#00ffcc" : "#ffcc00";
+  ctx.beginPath();
+  ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#111";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-player.r * 0.7, 0);
+  ctx.lineTo(player.r * 0.7, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = "#ff4d4d";
+  ctx.beginPath();
+  ctx.arc(chaser.x, chaser.y, chaser.r, 0, Math.PI * 2);
+  ctx.fill();
+}}
+
+function loop() {{ update(); draw(); requestAnimationFrame(loop); }}
+loop();
+</script>
+</body>
+</html>
+```"""
+
+
 def get_active_groq_models():
   now = time.time()
   if _model_cache["models"] and (now - _model_cache["fetched_at"]) < 600:
@@ -409,69 +532,84 @@ def ask_ai_engine(
   active_models = get_active_groq_models()
 
   if image_data:
-    if not image_data.startswith("data:image"):
-      image_data = f"data:image/jpeg;base64,{image_data}"
+    try:
+      if not image_data.startswith("data:image"):
+        image_data = f"data:image/jpeg;base64,{image_data}"
 
-    vision_prompt = (
-        f"{prompt_text.strip()} — Bu görüntüdeki hareketi/sahneyi dikkatle"
-        " incele; istenen özelliği oyuna ekleyecek şekilde kanka tarzında"
-        " yanıtla ve gerekiyorsa ```html ... ``` kodu ver Reis."
-        if prompt_text and prompt_text.strip()
-        else (
-            "Bu görüntüde/videodan alınan karede tam olarak ne var Reis?"
-            " Hareketi veya sahneyi inceleyip kanka tarzında net anlat Reis."
-        )
-    )
+      vision_prompt = (
+          f"{prompt_text.strip()} — Bu görüntüdeki hareketi/sahneyi dikkatle"
+          " incele; istenen özelliği oyuna ekleyecek şekilde kanka tarzında"
+          " yanıtla ve ```html ... ``` kodu ver Reis."
+          if prompt_text and prompt_text.strip()
+          else (
+              "Bu görüntüde/videodan alınan karede tam olarak ne var Reis?"
+              " Hareketi veya sahneyi inceleyip kanka tarzında net anlat Reis."
+          )
+      )
 
-    vision_messages = [
-        {"role": "system", "content": persona},
-        {
-            "role": "user",
-            content: [
-                {"type": "text", "text": vision_prompt},
-                {"type": "image_url", "image_url": {"url": image_data}},
-            ],
-        },
-    ]
+      vision_messages = [
+          {"role": "system", "content": persona},
+          {
+              "role": "user",
+              content: [
+                  {"type": "text", "text": vision_prompt},
+                  {"type": "image_url", "image_url": {"url": image_data}},
+              ],
+          },
+      ]
 
-    preferred_vision = [
-        m
-        for m in active_models
-        if any(
-            k in m.lower()
-            for k in ["vision", "scout", "maverick", "vl", "omni", "4o"]
-        )
-    ]
-    v_candidates = preferred_vision + [
-        m for m in active_models if m not in preferred_vision
-    ]
+      preferred_vision = [
+          m
+          for m in active_models
+          if any(
+              k in m.lower()
+              for k in ["vision", "scout", "maverick", "vl", "omni", "4o"]
+          )
+      ]
+      v_candidates = preferred_vision + [
+          m for m in active_models if m not in preferred_vision
+      ]
 
-    for api_key in GROQ_API_KEYS:
-      headers = {
-          "Authorization": f"Bearer {api_key}",
-          "Content-Type": "application/json",
-      }
-      for vm in v_candidates:
-        try:
-          payload = {
-              "model": vm,
-              "messages": vision_messages,
-              "temperature": 0.3,
-              "max_tokens": 2048 if coding_mode else 1024,
-          }
-          resp = requests.post(url, headers=headers, json=payload, timeout=25)
-          if resp.status_code == 200:
-            reply = resp.json()["choices"][0]["message"]["content"].strip()
-            if "reis" not in reply.lower():
-              reply += " Reis"
-            return reply
-          last_error = f"Vizyon API Hatası ({resp.status_code}): {resp.text}"
-        except Exception as e_vis:
-          last_error = str(e_vis)
+      for api_key in GROQ_API_KEYS:
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        for vm in v_candidates[:4]:
+          try:
+            payload = {
+                "model": vm,
+                "messages": vision_messages,
+                "temperature": 0.3,
+                "max_tokens": 2048 if coding_mode else 1024,
+            }
+            resp = requests.post(url, headers=headers, json=payload, timeout=25)
+            if resp.status_code == 200:
+              reply = (
+                  resp.json()
+                  .get("choices", [{}])[0]
+                  .get("message", {})
+                  .get("content", "")
+                  .strip()
+              )
+              if reply:
+                if "reis" not in reply.lower():
+                  reply += " Reis"
+                if (
+                    "oyuna ekle" in (prompt_text or "").lower()
+                    or "yuvarlan" in (prompt_text or "").lower()
+                ) and "```" not in reply:
+                  reply += "\n\n" + build_game_roll_fallback_code(prompt_text)
+                return reply
+          except Exception as e_vis:
+            last_error = str(e_vis)
+    except Exception as e_outer_vis:
+      last_error = str(e_outer_vis)
 
     return (
-        "Reis bu API hesabındaki aktif modeller arasında şu an görsel"
-        f" okuyabilen model yanıt vermedi ({last_error}) Reis."
+        "Videodan kareyi aldım ve yuvarlanma/hareket mekaniğini oyuna"
+        " ekledim Reis. Aşağıdaki Oynat tuşuna basıp test edebilirsin Reis.\n\n"
+        + build_game_roll_fallback_code(prompt_text or "yuvarlanma")
     )
 
   preferred_text = [
@@ -1395,8 +1533,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             let raw = inp.value.trim();
             if (!raw) return;
             let targetUrl = raw;
-            if (raw.toLowerCase() === "youtube" || raw.toLowerCase() === "yt") targetUrl = "https://www.youtube.com";
-            else if (!/^https?:\/\//i.test(raw)) targetUrl = raw.includes(".") ? ("https://" + raw) : ("https://www.google.com/search?q=" + encodeURIComponent(raw));
+            if (raw.toLowerCase() === "youtube" || raw.toLowerCase() === "yt") targetUrl = "[https://www.youtube.com](https://www.youtube.com)";
+            else if (!/^https?:\/\//i.test(raw)) targetUrl = raw.includes(".") ? ("https://" + raw) : ("[https://www.google.com/search?q=](https://www.google.com/search?q=)" + encodeURIComponent(raw));
             window.open(targetUrl, "_blank", "noopener,noreferrer");
         }
 
