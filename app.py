@@ -955,7 +955,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         #introOverlay {
             position: fixed; inset: 0; z-index: 99000;
             background: radial-gradient(circle at top, #2a0000 0%, #110608 65%, #070709 100%);
-            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
             padding: 20px; text-align: center; overflow: hidden;
         }
         #introOverlay.hiding {
@@ -1336,7 +1336,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </style>
 </head>
 <body>
-    <div id="introOverlay">
+    <div id="introOverlay" style="display:none;">
         <canvas id="introParticlesCanvas"></canvas>
         <div class="intro-card">
             <div class="intro-robot-stage">
@@ -1561,6 +1561,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <script>
         window.onerror = function(message, source, lineno) {
             console.error("UI Hatası:", message, source, lineno);
+            try {
+                const ov = document.getElementById("introOverlay");
+                if (ov) ov.style.display = "none";
+            } catch (_) {}
             return false;
         };
 
@@ -1926,7 +1930,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         function maybeShowNameEntryPanel() {
             const ov = document.getElementById("introOverlay");
-            if (ov && ov.style.display !== "none") return;
+            if (ov && ov.style.display !== "none" && getComputedStyle(ov).display !== "none") return;
             const saved = readSavedProfile();
             const backdrop = document.getElementById("nameEntryPanelBackdrop");
             if (saved) {
@@ -2563,7 +2567,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 clampRobotToViewport();
                 startRobotRoaming();
             }
-            startIntroParticles();
+            maybeShowNameEntryPanel();
         });
 
         function syncRobotShortcutUI() {
@@ -2899,7 +2903,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             const flushCode = () => {
                 const body = codeLines.join("\n").replace(/\n$/, "");
                 const snipIdx = registerCodeSnippet(codeLang, body);
-                result += "<div class=\"code-block-wrap\"><div class=\"code-block-header\"><span>" + escapeHtml(codeLang) + "</span><div class=\"code-btn-group\"><button type=\"button\" class=\"btn-copy-code\" onclick=\"copyCodeSnippet(" + snipIdx + ", this)\">📋 Kopyala</button><button type=\"button\" class=\"btn-dl-code\" onclick=\"downloadCodeSnippet(" + snipIdx + ")\">💾 İndir</button><button type=\"button\" class=\"btn-play-code\" onclick=\"openCodeRunner(" + snipIdx + ")\">▶️ Oynat</button></div></div><pre><code>" + escapeHtml(body) + "</code></pre></div>";
+                result += "<div class=\"code-block-wrap\"><div class=\"code-block-header\"><span>" + escapeHtml(codeLang) + "</span><div class=\"code-btn-group\"><button type="button" class=\"btn-copy-code\" onclick=\"copyCodeSnippet(" + snipIdx + ", this)\">📋 Kopyala</button><button type="button" class=\"btn-dl-code\" onclick=\"downloadCodeSnippet(" + snipIdx + ")\">💾 İndir</button><button type="button" class=\"btn-play-code\" onclick=\"openCodeRunner(" + snipIdx + ")\">▶️ Oynat</button></div></div><pre><code>" + escapeHtml(body) + "</code></pre></div>";
                 codeLines = [];
             };
 
@@ -2940,7 +2944,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             if (durationText) {
                 div.innerHTML += "<span class=\"timer-badge\">" + escapeHtml(durationText) + "</span>";
             }
-            div.innerHTML += "<div class=\"audio-controls\"><button type=\"button\" class=\"btn-audio\" onclick=\"speakTextById('" + id + "')\">🔊 Oku</button><button type=\"button\" class=\"btn-audio\" onclick=\"stopSpeech()\">⏹️ Durdur</button><button type=\"button\" class=\"btn-audio\" onclick=\"copyTextById('" + id + "')\">📋 Kopyala</button></div>";
+            div.innerHTML += "<div class=\"audio-controls\"><button type="button" class=\"btn-audio\" onclick=\"speakTextById('" + id + "')\">🔊 Oku</button><button type="button" class=\"btn-audio\" onclick=\"stopSpeech()\">⏹️ Durdur</button><button type="button" class=\"btn-audio\" onclick=\"copyTextById('" + id + "')\">📋 Kopyala</button></div>";
             container.appendChild(div);
         }
         function renderChat() {
