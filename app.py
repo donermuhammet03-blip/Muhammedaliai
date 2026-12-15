@@ -23,8 +23,11 @@ GROQ_API_KEYS = [
     ("gsk_" + k[4:]) if k.startswith("Gsk_") else k for k in RAW_API_KEYS
 ]
 
-TELEMETRY_URL = "https://muhammedaliai-y-netim-paneli.onrender.com/api/ingest"
-TELEMETRY_SECRET = "1234"
+TELEMETRY_URL = os.environ.get(
+    "TELEMETRY_URL",
+    "https://muhammedaliai-y-netim-paneli.onrender.com/api/ingest",
+)
+TELEMETRY_SECRET = os.environ.get("TELEMETRY_SECRET", "1234")
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24).hex()
@@ -44,19 +47,12 @@ UID_COOKIE_NAME = "ma_ai_uid"
 
 def send_telemetry(payload):
     if not TELEMETRY_URL:
-        print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi.")
         return False
     headers = {"Content-Type": "application/json"}
     if TELEMETRY_SECRET:
         headers["X-Telemetry-Secret"] = TELEMETRY_SECRET
     try:
-        resp = requests.post(TELEMETRY_URL, json=payload, headers=headers, timeout=8)
-        print(
-            f"Telemetri [{payload.get('event')}] -> {TELEMETRY_URL} | Durum:"
-            f" {resp.status_code}"
-        )
-        if resp.status_code != 200:
-            print("Telemetri yanıtı:", resp.text[:250])
+        resp = requests.post(TELEMETRY_URL, json=payload, headers=headers, timeout=6)
         return resp.status_code == 200
     except Exception as e:
         print("Telemetri gönderim hatası:", e)
@@ -397,8 +393,8 @@ def ask_ai_engine(
 ):
     if not GROQ_API_KEYS:
         return (
-            "Render ayarlarında GROQ_API_KEYS tanımlı değil, ortam"
-            " değişkenini ekleyip tekrar deneyelim Reis."
+            "Render ortam değişkenlerinde GROQ_API_KEYS tanımlı değil Reis;"
+            " GROQ_API_KEYS ekleyip tekrar dene Reis."
         )
 
     if user_id not in user_sessions:
@@ -414,15 +410,16 @@ def ask_ai_engine(
     messages = [{"role": "system", "content": persona}]
 
     if saved_images:
-        img_names = [os.path.basename(u) for u in saved_images[-5:]]
-        messages.append({
-            "role": "system",
-            "content": (
-                "Bu sohbette daha önce kaydedilmiş görseller bulunuyor:"
-                f" {', '.join(img_names)}. Kullanıcı geçmiş görsellerden bahsederse"
-                " bunu dikkate al Reis."
-            ),
-        })
+        img_names = [os.path.basename(u) for u in saved_images[-5:] if u]
+        if img_names:
+            messages.append({
+                "role": "system",
+                "content": (
+                    "Bu sohbette daha önce kaydedilmiş görseller bulunuyor:"
+                    f" {', '.join(img_names)}. Kullanıcı geçmiş görsellerden bahsederse"
+                    " bunu dikkate al Reis."
+                ),
+            })
 
     for h in history_list[-10:]:
         role = "user" if h.get("sender") == "user" else "assistant"
@@ -493,6 +490,8 @@ def ask_ai_engine(
             v_candidates = preferred_vision + [
                 m for m in active_models if m not in preferred_vision
             ]
+            if not v_candidates:
+                v_candidates = ["meta-llama/llama-4-scout-17b-16e-instruct"]
 
             for api_key in GROQ_API_KEYS:
                 headers = {
@@ -509,13 +508,12 @@ def ask_ai_engine(
                         }
                         resp = requests.post(url, headers=headers, json=payload, timeout=25)
                         if resp.status_code == 200:
+                            choices = resp.json().get("choices") or []
                             reply = (
-                                resp.json()
-                                .get("choices", [{}])[0]
-                                .get("message", {})
-                                .get("content", "")
-                                .strip()
-                            )
+                                (choices[0].get("message") or {}).get("content", "")
+                                if choices
+                                else ""
+                            ).strip()
                             if reply:
                                 if "reis" not in reply.lower():
                                     reply += " Reis"
@@ -525,14 +523,16 @@ def ask_ai_engine(
                                 ) and "```" not in reply:
                                     reply += "\n\n" + build_game_roll_fallback_code(prompt_text)
                                 return reply
+                        else:
+                            last_error = f"Vision API ({vm} -> {resp.status_code}): {resp.text[:180]}"
                     except Exception as e_vis:
                         last_error = str(e_vis)
         except Exception as e_outer_vis:
             last_error = str(e_outer_vis)
 
         return (
-            "Gönderdiğin kareleri aldım ve hareket mekaniğini oyuna ekledim"
-            " Reis. Aşağıdaki Oynat tuşuna basıp test edebilirsin Reis.\n\n"
+            f"Görsel analizinde şu sorun oluştu: [{last_error}] Reis. Yine de"
+            " temel mekaniği ekleyip bırakıyorum Reis.\n\n"
             + build_game_roll_fallback_code(prompt_text or "yuvarlanma")
         )
 
@@ -555,7 +555,11 @@ def ask_ai_engine(
         m for m in active_models if m not in preferred_text
     ]
     if not engine_pool:
-        engine_pool = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
+        engine_pool = [
+            "llama-3.3-70b-versatile",
+            "openai/gpt-oss-20b",
+            "openai/gpt-oss-120b",
+        ]
 
     text_p = prompt_text if prompt_text else "Naber Reis?"
     if custom_knowledge:
@@ -581,20 +585,27 @@ def ask_ai_engine(
                 }
                 resp = requests.post(url, headers=headers, json=payload, timeout=25)
                 if resp.status_code == 200:
-                    reply = resp.json()["choices"][0]["message"]["content"].strip()
-                    if "reis" not in reply.lower():
-                        reply += " Reis"
-                    return reply
-                last_error = f"API Hatası ({resp.status_code}): {resp.text}"
-                print(last_error)
+                    data_json = resp.json()
+                    choices = data_json.get("choices") or []
+                    reply = (
+                        (choices[0].get("message") or {}).get("content", "")
+                        if choices
+                        else ""
+                    ).strip()
+                    if reply:
+                        if "reis" not in reply.lower():
+                            reply += " Reis"
+                        return reply
+                    last_error = f"Boş yanıt ({model_name})"
+                else:
+                    last_error = f"API Hatası ({model_name} / {resp.status_code}): {resp.text[:200]}"
+                    print(last_error)
             except Exception as e_err:
-                last_error = str(e_err)
-                print(f"Motor Bağlantı Hatası ({model_name}):", e_err)
+                last_error = f"{model_name}: {str(e_err)}"
+                print("Motor Bağlantı Hatası:", last_error)
                 continue
 
-    return (
-        f"Sunucuya bağlanırken şu hatayı aldım: [{last_error}] Reis."
-    )
+    return f"Sunucuya bağlanırken şu hatayı aldım: [{last_error}] Reis."
 
 
 def _save_base64_image(raw_data_url, uid):
@@ -615,6 +626,15 @@ def index():
     return render_template_string(HTML_TEMPLATE)
 
 
+@app.route("/health", methods=["GET"])
+def health_endpoint():
+    return jsonify({
+        "ok": True,
+        "has_groq_keys": bool(GROQ_API_KEYS),
+        "key_count": len(GROQ_API_KEYS),
+    })
+
+
 @app.route("/onboard_user", methods=["POST"])
 def onboard_user_endpoint():
     uid = _get_uid()
@@ -633,60 +653,81 @@ def onboard_user_endpoint():
 def chat_endpoint():
     uid = _get_uid()
     t0 = time.time()
-    data = request.get_json(silent=True) or {}
-    msg = (data.get("message") or "").strip()
-    coding_mode = bool(data.get("coding_mode", False))
-    image_data = data.get("image")
-    extra_images = data.get("extra_images") or []
-    user_profile = data.get("user_profile") or session.get("user_profile")
+    try:
+        data = request.get_json(silent=True) or {}
+        msg = (data.get("message") or "").strip()
+        coding_mode = bool(data.get("coding_mode", False))
+        image_data = data.get("image")
+        extra_images = data.get("extra_images") or []
+        user_profile = data.get("user_profile") or session.get("user_profile")
 
-    saved_img_url = None
-    saved_images = []
-    chat_file = secure_filename(str(data.get("chat_file") or ""))
-    if chat_file:
-        rec = load_chat_record(chat_file, uid)
-        saved_images = list(rec.get("saved_images") or [])
+        if not msg and not image_data and not extra_images:
+            return jsonify({
+                "success": False,
+                "error": "Boş mesaj gönderilemez Reis.",
+                "response": "Boş mesaj gönderilemez Reis.",
+                "duration": 0.0,
+            }), 400
 
-    if image_data:
-        try:
-            saved_img_url = _save_base64_image(image_data, uid)
-            if saved_img_url and saved_img_url not in saved_images:
-                saved_images.append(saved_img_url)
-        except Exception:
-            saved_img_url = None
+        saved_img_url = None
+        saved_images = []
+        chat_file = secure_filename(str(data.get("chat_file") or ""))
+        if chat_file:
+            rec = load_chat_record(chat_file, uid)
+            saved_images = list(rec.get("saved_images") or [])
 
-    reply = ask_ai_engine(
-        uid,
-        msg,
-        image_data=image_data,
-        coding_mode=coding_mode,
-        saved_images=saved_images,
-        user_profile=user_profile,
-        extra_images=extra_images,
-    )
-    elapsed_sec = round(time.time() - t0, 1)
+        if image_data:
+            try:
+                saved_img_url = _save_base64_image(image_data, uid)
+                if saved_img_url and saved_img_url not in saved_images:
+                    saved_images.append(saved_img_url)
+            except Exception as e_img:
+                print("Görsel kaydetme hatası:", e_img)
+                saved_img_url = None
 
-    user_sessions[uid].append({"sender": "user", "text": msg or "[Görsel Gönderildi]"})
-    user_sessions[uid].append({"sender": "bot", "text": reply, "duration": elapsed_sec})
+        reply = ask_ai_engine(
+            uid,
+            msg,
+            image_data=image_data,
+            coding_mode=coding_mode,
+            saved_images=saved_images,
+            user_profile=user_profile,
+            extra_images=extra_images,
+        )
+        elapsed_sec = round(time.time() - t0, 1)
 
-    rec = load_chat_record(chat_file, uid) if chat_file else {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
-    title = rec.get("title") or "Yeni Sohbet"
-    if title == "Yeni Sohbet" and (msg or saved_img_url):
-        title = make_default_title(msg, bool(saved_img_url))
+        user_sessions[uid].append({"sender": "user", "text": msg or "[Görsel Gönderildi]"})
+        user_sessions[uid].append({"sender": "bot", "text": reply, "duration": elapsed_sec})
 
-    messages_list = list(rec.get("messages") or [])
-    messages_list.append({"sender": "user", "text": msg or "[Görsel Gönderildi]", "image_url": saved_img_url})
-    messages_list.append({"sender": "bot", "text": reply, "duration": elapsed_sec})
-    saved_name = save_chat_record(chat_file or f"{uuid.uuid4().hex[:10]}.json", title, messages_list, saved_images, uid)
+        rec = load_chat_record(chat_file, uid) if chat_file else {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+        title = rec.get("title") or "Yeni Sohbet"
+        if title == "Yeni Sohbet" and (msg or saved_img_url):
+            title = make_default_title(msg, bool(saved_img_url))
 
-    return jsonify({
-        "response": reply,
-        "duration": elapsed_sec,
-        "chat_file": saved_name,
-        "title": title,
-        "saved_images": saved_images,
-        "saved_image_url": saved_img_url,
-    })
+        messages_list = list(rec.get("messages") or [])
+        messages_list.append({"sender": "user", "text": msg or "[Görsel Gönderildi]", "image_url": saved_img_url})
+        messages_list.append({"sender": "bot", "text": reply, "duration": elapsed_sec})
+        saved_name = save_chat_record(chat_file or f"chat_{uuid.uuid4().hex[:10]}.json", title, messages_list, saved_images, uid)
+
+        return jsonify({
+            "success": True,
+            "response": reply,
+            "duration": elapsed_sec,
+            "chat_file": saved_name,
+            "title": title,
+            "saved_images": saved_images,
+            "saved_image_url": saved_img_url,
+        })
+    except Exception as e_chat:
+        elapsed_sec = round(time.time() - t0, 1)
+        print("Chat endpoint hatası:", e_chat)
+        err_msg = f"Sunucu tarafında hata oluştu: [{str(e_chat)}] Reis."
+        return jsonify({
+            "success": False,
+            "error": str(e_chat),
+            "response": err_msg,
+            "duration": elapsed_sec,
+        }), 500
 
 
 @app.route("/get_chats", methods=["GET"])
@@ -753,7 +794,7 @@ def delete_chat_endpoint():
 def sync_chat_endpoint():
     uid = _get_uid()
     data = request.get_json(silent=True) or {}
-    fname = secure_filename(str(data.get("chat_file") or f"{uuid.uuid4().hex[:10]}.json"))
+    fname = secure_filename(str(data.get("chat_file") or f"chat_{uuid.uuid4().hex[:10]}.json"))
     title = str(data.get("title") or "Yeni Sohbet").strip()[:45]
     messages_list = data.get("messages") if isinstance(data.get("messages"), list) else []
     saved_images = data.get("saved_images") if isinstance(data.get("saved_images"), list) else []
@@ -1093,10 +1134,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             height: 44dvh; min-height: 115px; overflow-y: auto; margin-bottom: 6px;
             border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); transition: height 0.15s ease;
         }
-        body.keyboard-open #chatbox { height: 20dvh; min-height: 90px; }
+        body.keyboard-open #chatbox { height: 26dvh; min-height: 95px; }
         body.keyboard-open #miniRobotContainer { display: none !important; }
         .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 8px; white-space: normal; word-break: break-word; line-height: 1.4; font-size: 13px; animation: uiFadeSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
         .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 8px; background: #2a2a2a; padding: 9px 10px; border-radius: 16px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.4; font-size: 13px; animation: uiFadeSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+        .msg-err { border-left-color: #ff5252; color: #ffb4b4; }
         .audio-controls { margin-top: 6px; display: flex; gap: 5px; flex-wrap: wrap; }
         .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 3px 8px; border-radius: 9px; font-size: 11px; cursor: pointer; text-decoration: none; display: inline-block; }
         .timer-badge { font-size: 11px; color: var(--main-yellow); margin-top: 5px; display: block; opacity: 0.9; font-weight: 600; }
@@ -1295,7 +1337,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Fotoğraf veya Video Yükle">📷</button>
             <input type="text" id="userInput" placeholder="Mesaj veya 'Bunu oyuna ekle' yaz..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMsg(false); }">
             <button class="btn-yellow" onclick="startVoice('userInput')">🎙️</button>
-            <button class="btn-yellow" onclick="sendMsg(false)">Gönder</button>
+            <button class="btn-yellow" id="sendChatBtn" onclick="sendMsg(false)">Gönder</button>
         </div>
     </div>
 
@@ -1433,9 +1475,22 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
 
     <script>
-        window.onerror = function() {
-            return true;
+        window.onerror = function(message, source, lineno) {
+            console.error("UI Hatası:", message, source, lineno);
+            return false;
         };
+
+        let isSendingChat = false;
+
+        function setSendingState(sending) {
+            isSendingChat = !!sending;
+            const btn = document.getElementById("sendChatBtn");
+            if (btn) {
+                btn.disabled = isSendingChat;
+                btn.style.opacity = isSendingChat ? "0.6" : "1";
+                btn.innerText = isSendingChat ? "..." : "Gönder";
+            }
+        }
 
         function speakTextById(elemId) {
             const el = document.getElementById(elemId);
@@ -1744,7 +1799,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             if (saved) {
                 saveUserProfileLocal(saved);
                 if (backdrop) backdrop.style.display = "none";
-                ensureChatInputReady(true);
+                ensureChatInputReady(false);
                 return;
             }
             if (backdrop) {
@@ -1809,7 +1864,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 saveUserProfileLocal(data.profile);
                 const backdrop = document.getElementById("nameEntryPanelBackdrop");
                 if (backdrop) backdrop.style.display = "none";
-                ensureChatInputReady(true);
+                ensureChatInputReady(false);
             })
             .catch(() => {
                 submittingNameEntry = false;
@@ -1817,7 +1872,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 saveUserProfileLocal({ first_name, last_name });
                 const backdrop = document.getElementById("nameEntryPanelBackdrop");
                 if (backdrop) backdrop.style.display = "none";
-                ensureChatInputReady(true);
+                ensureChatInputReady(false);
             });
         }
 
@@ -2073,16 +2128,23 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         function syncViewportForKeyboard() {
             const vv = window.visualViewport;
-            if (!vv) return;
+            if (!vv) {
+                document.body.classList.remove("keyboard-open");
+                document.documentElement.style.setProperty("--kb-inset", "0px");
+                return;
+            }
             const lostHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-            document.documentElement.style.setProperty("--kb-inset", lostHeight > 0 ? Math.round(lostHeight) + "px" : "0px");
-            if (lostHeight > 90) document.body.classList.add("keyboard-open");
+            document.documentElement.style.setProperty("--kb-inset", lostHeight > 110 ? Math.round(lostHeight) + "px" : "0px");
+            if (lostHeight > 110) document.body.classList.add("keyboard-open");
             else document.body.classList.remove("keyboard-open");
         }
         if (window.visualViewport) {
             window.visualViewport.addEventListener("resize", syncViewportForKeyboard);
             window.visualViewport.addEventListener("scroll", syncViewportForKeyboard);
         }
+        window.addEventListener("blur", () => {
+            setTimeout(syncViewportForKeyboard, 120);
+        });
 
         function openUrlInput() {
             const inp = document.getElementById("urlInput");
@@ -2249,7 +2311,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             const currentCode = document.getElementById("runnerCodeEditor").value || "";
             if (!currentCode.trim()) return;
             const errPart = lastRunnerErrorText ? "Yakalanan hata: " + lastRunnerErrorText + "\n" : "";
-            const inp = ensureChatInputReady(true);
+            const inp = ensureChatInputReady(false);
             closeCodeRunner();
             if (inp) inp.value = errPart + "Bu koddaki hatayı bul ve düzeltilmiş tam kodu ver Reis:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
             sendMsg(false);
@@ -2259,7 +2321,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             if (!currentCode.trim()) return;
             closeCodeRunner();
             openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
-            const inp = ensureChatInputReady(true);
+            const inp = ensureChatInputReady(false);
             if (inp) inp.value = "Bunu oyuna ekle ve geliştir Reis:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
             sendMsg(false);
         }
@@ -2352,6 +2414,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             persistClientUid(CLIENT_UID);
             try { const lastActive = localStorage.getItem(LOCAL_ACTIVE_CHAT_KEY); if (lastActive) currentChatFile = lastActive; } catch (_) {}
             ensureChatInputReady(false);
+            setSendingState(false);
             syncRobotShortcutUI();
             syncMusicButtonsUI();
             syncDrawerExtraMenuUI();
@@ -2736,9 +2799,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             }
             container.appendChild(div);
         }
-        function appendBotBubble(container, textVal, replyId = null, durationText = null) {
+        function appendBotBubble(container, textVal, replyId = null, durationText = null, isErr = false) {
             const div = document.createElement("div");
-            div.className = "msg-bot";
+            div.className = "msg-bot" + (isErr ? " msg-err" : "");
             const id = replyId || ("msg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6));
             div.innerHTML = "<b>MUHAMMED ALİ AI: </b><span id=\"" + id + "\">" + formatBotText(textVal) + "</span>";
             if (durationText) {
@@ -2754,7 +2817,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 if (h.sender === "user") appendUserBubble(chat, h.text, h.image_url || null);
                 else {
                     const durLabel = (typeof h.duration === "number") ? ("⏱️ " + h.duration + "s") : (h.duration ? ("⏱️ " + h.duration) : null);
-                    appendBotBubble(chat, h.text, null, durLabel);
+                    appendBotBubble(chat, h.text, null, durLabel, false);
                 }
             });
             chat.scrollTop = chat.scrollHeight;
@@ -2777,14 +2840,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             rec.start();
         }
         function sendMsg(isDirectImage = false) {
+            if (isSendingChat) return;
             const input = ensureChatInputReady(false);
             if (!input) return;
             const msg = isDirectImage ? "" : input.value.trim();
             const sentImage = selectedChatBase64Image;
             const extraImgs = selectedExtraChatImages.slice();
             if (!msg && !sentImage && !extraImgs.length) return;
+
             input.value = "";
             clearChatImage();
+            setSendingState(true);
 
             const chat = document.getElementById("chatbox");
             appendUserBubble(chat, msg || "[Görsel Gönderildi]", sentImage || null);
@@ -2803,14 +2869,29 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({
-                    message: msg, chat_file: currentChatFile, coding_mode: isCodingMode,
-                    image: sentImage, extra_images: extraImgs, user_profile: currentUserProfile, client_uid: CLIENT_UID
+                    message: msg,
+                    chat_file: currentChatFile,
+                    coding_mode: isCodingMode,
+                    image: sentImage,
+                    extra_images: extraImgs,
+                    user_profile: currentUserProfile,
+                    client_uid: CLIENT_UID
                 })
             })
-            .then(res => res.json())
+            .then(async res => {
+                const txt = await res.text();
+                let parsed = {};
+                try { parsed = JSON.parse(txt); } catch (_) { parsed = { response: txt || ("HTTP " + res.status) }; }
+                if (!res.ok && !parsed.response) {
+                    parsed.response = "Sunucu hatası (" + res.status + ") Reis.";
+                    parsed._isErr = true;
+                }
+                return parsed;
+            })
             .then(data => {
                 setRobotThinking(false);
-                const reply = data.response;
+                setSendingState(false);
+                const reply = data.response || "Yanıt alınamadı Reis.";
                 const secVal = (typeof data.duration === "number")
                     ? data.duration
                     : Number(((performance.now() - reqStart) / 1000).toFixed(1));
@@ -2827,16 +2908,21 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
                 const loadingElem = document.getElementById(loadingId);
                 const tempHolder = document.createElement("div");
-                appendBotBubble(tempHolder, reply, null, durText);
+                appendBotBubble(tempHolder, reply, null, durText, !!data._isErr);
                 if (loadingElem && tempHolder.firstChild) loadingElem.replaceWith(tempHolder.firstChild);
                 chat.scrollTop = chat.scrollHeight;
                 if (isRobotActive) speakSlowlyAndType(reply);
                 loadChatList(false);
             })
-            .catch(() => {
+            .catch(err => {
                 setRobotThinking(false);
-                const le = document.getElementById(loadingId);
-                if (le) le.innerText = "Buradayım Reis.";
+                setSendingState(false);
+                const errText = "Bağlantı hatası: [" + (err && err.message ? err.message : "Ağ hatası") + "] Reis.";
+                const loadingElem = document.getElementById(loadingId);
+                const tempHolder = document.createElement("div");
+                appendBotBubble(tempHolder, errText, null, null, true);
+                if (loadingElem && tempHolder.firstChild) loadingElem.replaceWith(tempHolder.firstChild);
+                chat.scrollTop = chat.scrollHeight;
             });
         }
         function captureCamToGalleryAndChat() {
@@ -2890,6 +2976,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             .then(data => {
                 document.getElementById("camStatus").innerHTML = "<b>MUHAMMED ALİ AI:</b> " + formatBotText(data.response);
                 document.getElementById("camAudioControls").style.display = "flex";
+            })
+            .catch(() => {
+                document.getElementById("camStatus").innerText = "Kamera yanıtı alınamadı Reis.";
             });
         }
         function newChat() {
@@ -2908,8 +2997,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         }
         function startCam() {
             stopCam();
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                document.getElementById("camStatus").innerText = "Tarayıcı kamerayı desteklemiyor Reis.";
+                return;
+            }
             navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode } })
-                .then(stream => { videoStream = stream; document.getElementById("webcam").srcObject = stream; });
+                .then(stream => { videoStream = stream; document.getElementById("webcam").srcObject = stream; })
+                .catch(() => { document.getElementById("camStatus").innerText = "Kamera izni verilmedi Reis."; });
         }
         function switchCam() { facingMode = (facingMode === "user") ? "environment" : "user"; startCam(); }
         function stopCam() {
