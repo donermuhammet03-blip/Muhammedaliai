@@ -23,11 +23,8 @@ GROQ_API_KEYS = [
     ("gsk_" + k[4:]) if k.startswith("Gsk_") else k for k in RAW_API_KEYS
 ]
 
-TELEMETRY_URL = os.environ.get(
-    "TELEMETRY_URL",
-    "https://muhammedaliai-y-netim-paneli.onrender.com/api/ingest",
-)
-TELEMETRY_SECRET = os.environ.get("TELEMETRY_SECRET", "1234")
+TELEMETRY_URL = "https://muhammedaliai-y-netim-paneli.onrender.com/api/ingest"
+TELEMETRY_SECRET = "1234"
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24).hex()
@@ -1207,7 +1204,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             background: radial-gradient(circle at 50% 38%, #16233b 0%, #070a12 58%, #020306 100%);
             z-index: 99999; display: flex; flex-direction: column; justify-content: center;
             align-items: center; text-align: center; padding: 18px; overflow: hidden;
-            cursor: pointer; touch-action: manipulation;
         }
         #introOverlay.warping-out { animation: introExitWarp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards; pointer-events: none; }
         #introParticlesCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
@@ -1221,7 +1217,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         }
         .intro-stage {
             position: relative; z-index: 10; display: flex; flex-direction: column;
-            align-items: center; gap: 12px; max-width: 92vw; pointer-events: auto;
+            align-items: center; gap: 12px; max-width: 92vw;
             transform: translate3d(var(--px, 0px), var(--py, 0px), 0); transition: transform 0.18s ease-out;
         }
         .intro-brand-badge {
@@ -1237,17 +1233,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             animation: introTitleReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .intro-core-orb {
-            position: relative; z-index: 20; width: 92px; height: 92px; border-radius: 50%;
+            position: relative; z-index: 20; width: 82px; height: 82px; border-radius: 50%;
             background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--led-color) 32%, #091826 78%);
-            border: 3px solid rgba(255, 204, 0, 0.9); display: flex; align-items: center;
-            justify-content: center; font-size: 38px; cursor: pointer;
-            user-select: none; -webkit-tap-highlight-color: transparent;
+            border: 2px solid rgba(255, 204, 0, 0.8); display: flex; align-items: center;
+            justify-content: center; font-size: 32px; cursor: pointer;
             animation: corePulseAura 2.2s ease-in-out infinite;
             transition: transform 0.18s ease;
         }
         .intro-core-orb:hover { transform: scale(1.1); }
-        .intro-core-orb:active { transform: scale(0.92); }
-        #introRobotWrapper { position: relative; z-index: 15; transform: translateY(-70px); opacity: 0; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease; display: flex; flex-direction: column; align-items: center; }
+        #introRobotWrapper { position: relative; transform: translateY(-70px); opacity: 0; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease; display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); opacity: 1; }
 
         #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: box-shadow 0.25s ease; }
@@ -1320,7 +1314,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
     </div>
 
-    <div id="introOverlay">
+    <div id="introOverlay" onclick="if(event.target===this){triggerManualLaunch();}">
         <canvas id="introParticlesCanvas"></canvas>
         <div class="intro-hud-ring outer"></div>
         <div class="intro-hud-ring inner"></div>
@@ -1329,11 +1323,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="intro-stage" id="introParallaxStage">
             <div class="intro-brand-badge">⚡ Nöral Çekirdek v4.0 • Hazır</div>
             <h1 class="intro-hero-title">🦁 MUHAMMED ALİ AI 🦁</h1>
-            <button type="button" class="intro-core-orb" id="introCoreOrb" title="AI'yı Başlatmak İçin Bas">🤖</button>
-            <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 86vw; font-size: 13px; padding: 10px 16px; cursor: pointer;">Ortadaki robota basınca AI açılır.</div>
+            <div class="intro-core-orb" id="introCoreOrb" role="button" tabindex="0" title="AI'yı Başlatmak İçin Bas" onclick="event.stopPropagation(); triggerManualLaunch();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();triggerManualLaunch();}">🤖</div>
+            <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 86vw; font-size: 13px; padding: 10px 16px; cursor:pointer;" onclick="event.stopPropagation(); triggerManualLaunch();">Ortadaki robota basınca AI açılır.</div>
             <div id="introRobotWrapper">
                 <div class="intro-row">
-                    <div class="robot-full-body idle-anim" id="introRobotBody" style="transform: scale(1.18); cursor:pointer;">
+                    <div class="robot-full-body idle-anim" id="introRobotBody" onclick="event.stopPropagation(); triggerManualLaunch();" style="transform: scale(1.18); cursor:pointer;">
                         <div class="led-robot-head">
                             <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
                             <div class="led-mouth"></div>
@@ -1343,7 +1337,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                         <div class="robot-arm right"></div>
                         <div class="robot-legs"><div class="robot-leg left"></div><div class="robot-leg right"></div></div>
                     </div>
-                    <button id="introStartBtn" type="button">🚀 Yapay Zekayı Başlat</button>
+                    <button id="introStartBtn" type="button" onclick="event.stopPropagation(); triggerManualLaunch();">🚀 Yapay Zekayı Başlat</button>
                 </div>
             </div>
         </div>
@@ -1648,18 +1642,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     osc.stop(startAt + 0.24);
                 });
             } catch (_) {}
-        }
-
-        function bindIntroTrigger(el) {
-            if (!el) return;
-            const fire = (e) => {
-                if (e && e.cancelable) e.preventDefault();
-                if (e && e.stopPropagation) e.stopPropagation();
-                triggerManualLaunch();
-            };
-            el.addEventListener("click", fire);
-            el.addEventListener("touchend", fire, { passive: false });
-            el.addEventListener("pointerup", fire);
         }
 
         function speakTextById(elemId) {
@@ -2329,12 +2311,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             const root = document.documentElement;
             if (!isFullscreenActive()) {
                 const req = root.requestFullscreen || root.webkitRequestFullscreen;
-                if (req) {
-                    const p = req.call(root);
-                    if (p && p.catch) p.catch(() => speakSlowlyAndType("Tam ekran desteklenmiyor Reis."));
-                } else {
-                    speakSlowlyAndType("Tam ekran desteklenmiyor Reis.");
-                }
+                if (req) { const p = req.call(root); if (p && p.catch) p.catch(() => window.scrollTo(0, 1)); }
+                else window.scrollTo(0, 1);
             } else {
                 const ext = document.exitFullscreen || document.webkitExitFullscreen;
                 if (ext) { const p = ext.call(document); if (p && p.catch) p.catch(() => {}); }
@@ -2580,11 +2558,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         window.addEventListener("DOMContentLoaded", () => {
             persistClientUid(CLIENT_UID);
             try { const lastActive = localStorage.getItem(LOCAL_ACTIVE_CHAT_KEY); if (lastActive) currentChatFile = lastActive; } catch (_) {}
-            bindIntroTrigger(document.getElementById("introCoreOrb"));
-            bindIntroTrigger(document.getElementById("introRobotBody"));
-            bindIntroTrigger(document.getElementById("introStartBtn"));
-            bindIntroTrigger(document.getElementById("introBubble"));
-            bindIntroTrigger(document.getElementById("introOverlay"));
             ensureChatInputReady(false);
             syncRobotShortcutUI();
             syncMusicButtonsUI();
