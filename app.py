@@ -836,11 +836,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .url-bar-box { display: flex; gap: 5px; margin-bottom: 6px; background: rgba(20, 20, 20, 0.92); padding: 5px; border-radius: 14px; border: 1px solid #3a3a3a; align-items: center; width: 100%; }
         .url-bar-box input { flex: 1; padding: 6px 8px; border-radius: 10px; border: none; background: #262626; color: #fff; font-size: 12px; outline: none; min-width: 0; }
 
-        .nav-tabs { display: flex; gap: 5px; margin-bottom: 6px; flex-wrap: nowrap; width: 100%; }
+        .nav-tabs { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; width: 100%; align-items: center; }
         .tab-btn { flex: 1; padding: 7px 6px; background: #222; color: #ccc; border: 1.5px solid var(--main-yellow); border-radius: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 11px; white-space: nowrap; min-width: 0; }
         .tab-btn.active { background: var(--main-yellow); color: #000; box-shadow: 0 0 10px rgba(255, 204, 0, 0.45); }
         .tab-btn.robot-shortcut-btn { flex: 0 0 auto; background: #111; color: var(--led-color); border-color: var(--led-color); padding: 7px 8px; font-size: 11px; }
         .tab-btn.robot-shortcut-btn.off { color: #aaa; border-color: #666; }
+        .tab-btn.music-shortcut-btn { flex: 0 0 auto; background: #181818; color: #ffcc00; border-color: #ffcc00; padding: 7px 8px; font-size: 11px; }
+        .tab-btn.music-shortcut-btn.playing { background: #ffcc00; color: #000; }
+        body.coding-mode .tab-btn.music-shortcut-btn { color: #00ff66; border-color: #00ff66; }
+        body.coding-mode .tab-btn.music-shortcut-btn.playing { background: #00ff66; color: #051108; }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
@@ -909,8 +913,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         #introRobotWrapper { position: relative; transform: translateY(-130px); transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); }
 
-        #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: left 0.1s linear, top 0.1s linear; }
-        .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 4px; }
+        #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; }
+        #miniRobotContainer.dragging { cursor: grabbing; }
+        .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 4px; cursor: grab; }
+        .robot-full-body:active { cursor: grabbing; }
         .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-2; transition: all 0.4s ease; }
         .led-eyes { display: flex; gap: 9px; margin-bottom: 3px; }
         .led-eye { width: 7px; height: 7px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
@@ -1009,6 +1015,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <button class="tab-btn" onclick="openTab('camTab', this)">Kamera</button>
         <button class="tab-btn" onclick="openTab('galleryTab', this)">Galeri</button>
         <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()">🤖 Bot</button>
+        <button class="tab-btn music-shortcut-btn" id="tabMusicToggleBtn" onclick="toggleBgMusic()">🎵 Müzik: Aç</button>
+        <button class="tab-btn music-shortcut-btn" id="tabMusicNextBtn" onclick="nextBgTrack()">⏭️ Sufle</button>
     </div>
 
     <div id="chatTab" class="tab-content active">
@@ -1121,8 +1129,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <div id="miniRobotContainer" style="display:none;" class="idle-anim">
-        <div class="robot-speech-bubble" id="robotBubble">Selam Reis! Buradayım Reis. 🤖</div>
-        <div class="robot-full-body" id="robotFullBody" onclick="openRobotModal()">
+        <div class="robot-speech-bubble" id="robotBubble">Selam Reis! Sürükle veya oynat Reis. 🤖</div>
+        <div class="robot-full-body" id="robotFullBody">
             <div class="led-robot-head" id="robotHead">
                 <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
                 <div class="led-mouth" id="robotMouth"></div>
@@ -1136,8 +1144,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <div class="robot-legs"><div class="robot-leg left"></div><div class="robot-leg right"></div></div>
         </div>
         <div class="robot-actions">
-            <button class="btn-robot-action" onclick="openRobotModal()">🤖 Soru</button>
-            <button class="btn-robot-close" onclick="toggleMiniRobot()">✕</button>
+            <button type="button" class="btn-robot-action" onclick="moveRobotStep(-28, 0)">◀</button>
+            <button type="button" class="btn-robot-action" onclick="moveRobotStep(0, -28)">▲</button>
+            <button type="button" class="btn-robot-action" onclick="moveRobotStep(0, 28)">▼</button>
+            <button type="button" class="btn-robot-action" onclick="moveRobotStep(28, 0)">▶</button>
+            <button type="button" class="btn-robot-action" onclick="openRobotModal()">🤖 Soru</button>
+            <button type="button" class="btn-robot-close" onclick="toggleMiniRobot()">✕</button>
         </div>
     </div>
 
@@ -1161,6 +1173,94 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <script>
+        // Dahili Müzik Motoru: Sufle Ritim & Katibim Marşı
+        const BG_TRACKS = [
+            {
+                name: "Sufle",
+                tempoMs: 240,
+                notes: [293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66, 246.94, 293.66, 392.00, 493.88, 440.00]
+            },
+            {
+                name: "Katibim Marşı",
+                tempoMs: 250,
+                notes: [293.66, 369.99, 440.00, 440.00, 392.00, 369.99, 329.63, 293.66, 329.63, 369.99, 392.00, 369.99]
+            }
+        ];
+        let bgMusicPlaying = false;
+        let bgTrackIndex = 0;
+        let bgNoteIndex = 0;
+        let bgMusicTimer = null;
+        let bgAudioCtx = null;
+
+        function playToneStep(freq, durSec) {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                if (!bgAudioCtx) bgAudioCtx = new Ctx();
+                if (bgAudioCtx.state === "suspended") bgAudioCtx.resume();
+                const osc = bgAudioCtx.createOscillator();
+                const gain = bgAudioCtx.createGain();
+                osc.type = bgTrackIndex === 0 ? "triangle" : "square";
+                osc.frequency.setValueAtTime(freq, bgAudioCtx.currentTime);
+                gain.gain.setValueAtTime(0.035, bgAudioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0008, bgAudioCtx.currentTime + durSec);
+                osc.connect(gain);
+                gain.connect(bgAudioCtx.destination);
+                osc.start();
+                osc.stop(bgAudioCtx.currentTime + durSec);
+            } catch (_) {}
+        }
+
+        function syncMusicButtonsUI() {
+            const tBtn = document.getElementById("tabMusicToggleBtn");
+            const nBtn = document.getElementById("tabMusicNextBtn");
+            const tr = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
+            if (tBtn) {
+                tBtn.classList.toggle("playing", bgMusicPlaying);
+                tBtn.innerText = bgMusicPlaying ? ("🔊 " + tr.name + " (Açık)") : "🔇 Müzik: Kapalı";
+            }
+            if (nBtn) {
+                nBtn.innerText = "⏭️ " + tr.name;
+            }
+        }
+
+        function startBgMusicLoop() {
+            stopBgMusicLoop();
+            const tr = BG_TRACKS[bgTrackIndex] || BG_TRACKS[0];
+            bgMusicTimer = setInterval(() => {
+                if (!bgMusicPlaying) return;
+                const notes = tr.notes;
+                const f = notes[bgNoteIndex % notes.length];
+                playToneStep(f, (tr.tempoMs / 1000) * 0.9);
+                bgNoteIndex++;
+            }, tr.tempoMs);
+        }
+
+        function stopBgMusicLoop() {
+            if (bgMusicTimer) { clearInterval(bgMusicTimer); bgMusicTimer = null; }
+        }
+
+        function toggleBgMusic() {
+            bgMusicPlaying = !bgMusicPlaying;
+            if (bgMusicPlaying) {
+                startBgMusicLoop();
+                speakSlowlyAndType((BG_TRACKS[bgTrackIndex]?.name || "Müzik") + " çalıyor Reis.");
+            } else {
+                stopBgMusicLoop();
+                speakSlowlyAndType("Müzik kapandı Reis.");
+            }
+            syncMusicButtonsUI();
+        }
+
+        function nextBgTrack() {
+            bgTrackIndex = (bgTrackIndex + 1) % BG_TRACKS.length;
+            bgNoteIndex = 0;
+            bgMusicPlaying = true;
+            startBgMusicLoop();
+            syncMusicButtonsUI();
+            speakSlowlyAndType("Şarkı değişti: " + BG_TRACKS[bgTrackIndex].name + " Reis.");
+        }
+
         const CLIENT_STORAGE_KEY = "muhammed_ali_ai_client_uid_v1";
         function getCookieUid() {
             try {
@@ -1648,6 +1748,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         let facingMode = "user", videoStream = null, isCodingMode = false, isRobotActive = true;
         let typingInterval = null, selectedChatBase64Image = null, selectedRobotBase64Image = null;
         let robotPosX = 12, robotPosY = Math.max(80, window.innerHeight - 190), walkDirection = 1, walkTimer = null, matrixInterval = null, introAutoTimer = null;
+        let isDraggingRobot = false, dragMoved = false, dragOffsetX = 0, dragOffsetY = 0;
 
         function clampRobotToViewport() {
             const robotElem = document.getElementById("miniRobotContainer");
@@ -1662,11 +1763,77 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             robotElem.style.right = "auto";
         }
 
+        function moveRobotStep(dx, dy) {
+            const robotElem = document.getElementById("miniRobotContainer");
+            if (!robotElem) return;
+            if (robotElem.style.display === "none") {
+                isRobotActive = true;
+                robotElem.style.display = "flex";
+                syncRobotShortcutUI();
+            }
+            robotPosX += dx;
+            robotPosY += dy;
+            robotElem.classList.add("walking");
+            clampRobotToViewport();
+            setTimeout(() => robotElem.classList.remove("walking"), 320);
+        }
+
+        function setupRobotDrag() {
+            const robotElem = document.getElementById("miniRobotContainer");
+            if (!robotElem) return;
+
+            function onPointerDown(e) {
+                if (e.target && e.target.closest("button")) return;
+                const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+                isDraggingRobot = true;
+                dragMoved = false;
+                const rect = robotElem.getBoundingClientRect();
+                robotPosX = rect.left;
+                robotPosY = rect.top;
+                dragOffsetX = pt.clientX - rect.left;
+                dragOffsetY = pt.clientY - rect.top;
+                robotElem.classList.add("dragging");
+            }
+
+            function onPointerMove(e) {
+                if (!isDraggingRobot) return;
+                const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+                const nx = pt.clientX - dragOffsetX;
+                const ny = pt.clientY - dragOffsetY;
+                if (Math.abs(nx - robotPosX) > 4 || Math.abs(ny - robotPosY) > 4) {
+                    dragMoved = true;
+                }
+                robotPosX = nx;
+                robotPosY = ny;
+                clampRobotToViewport();
+                if (e.cancelable) e.preventDefault();
+            }
+
+            function onPointerUp() {
+                if (!isDraggingRobot) return;
+                isDraggingRobot = false;
+                robotElem.classList.remove("dragging");
+                if (!dragMoved) {
+                    openRobotModal();
+                }
+            }
+
+            robotElem.addEventListener("mousedown", onPointerDown);
+            window.addEventListener("mousemove", onPointerMove);
+            window.addEventListener("mouseup", onPointerUp);
+
+            robotElem.addEventListener("touchstart", onPointerDown, { passive: true });
+            window.addEventListener("touchmove", onPointerMove, { passive: false });
+            window.addEventListener("touchend", onPointerUp);
+        }
+
         window.addEventListener("DOMContentLoaded", () => {
             persistClientUid(CLIENT_UID);
             try { const lastActive = localStorage.getItem(LOCAL_ACTIVE_CHAT_KEY); if (lastActive) currentChatFile = lastActive; } catch (_) {}
             ensureChatInputReady(false);
             syncRobotShortcutUI();
+            syncMusicButtonsUI();
+            setupRobotDrag();
             updateFullscreenButtonLabel();
             syncViewportForKeyboard();
             loadKnowledgeList();
@@ -1690,10 +1857,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 if (drawerBtn) drawerBtn.innerText = "🤖 LED Robot Aktif";
                 syncRobotShortcutUI();
                 startRobotRoaming();
-                speakSlowlyAndType("Geldim Reis, emrindeyim Reis.");
+                speakSlowlyAndType("Geldim Reis, sürükleyebilir veya oklarla hareket ettirebilirsin Reis.");
             } else {
                 if (robot && robot.style.display === "none") { robot.style.display = "flex"; clampRobotToViewport(); }
-                speakSlowlyAndType("Buradayım Reis, konuşmak için üstüme tıkla Reis.");
+                speakSlowlyAndType("Buradayım Reis, sürükle veya soru sor Reis.");
             }
         }
         function startMatrixRain() {
@@ -1802,7 +1969,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const robotElem = document.getElementById("miniRobotContainer");
             if (walkTimer) clearInterval(walkTimer);
             walkTimer = setInterval(() => {
-                if (!isRobotActive || !robotElem || document.body.classList.contains("keyboard-open")) return;
+                if (!isRobotActive || isDraggingRobot || !robotElem || document.body.classList.contains("keyboard-open")) return;
                 if (Math.random() < 0.05) walkDirection *= -1;
                 const maxX = Math.max(8, window.innerWidth - robotElem.offsetWidth - 8);
                 robotPosX += walkDirection * 2;
@@ -1862,7 +2029,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function openTab(tabId, btn) {
             document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
-            document.querySelectorAll(".nav-tabs .tab-btn:not(.robot-shortcut-btn)").forEach(b => b.classList.remove("active"));
+            document.querySelectorAll(".nav-tabs .tab-btn:not(.robot-shortcut-btn):not(.music-shortcut-btn)").forEach(b => b.classList.remove("active"));
             document.getElementById(tabId).classList.add("active");
             if (btn) btn.classList.add("active");
             if (tabId === "galleryTab") loadGallery();
