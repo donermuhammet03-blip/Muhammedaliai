@@ -1314,7 +1314,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
     </div>
 
-    <div id="introOverlay">
+    <div id="introOverlay" onclick="if(event.target===this){launchMainApp();}">
         <canvas id="introParticlesCanvas"></canvas>
         <div class="intro-hud-ring outer"></div>
         <div class="intro-hud-ring inner"></div>
@@ -1323,11 +1323,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="intro-stage" id="introParallaxStage">
             <div class="intro-brand-badge">⚡ Nöral Çekirdek v4.0 • Hazır</div>
             <h1 class="intro-hero-title">🦁 MUHAMMED ALİ AI 🦁</h1>
-            <div class="intro-core-orb" id="introCoreOrb" role="button" tabindex="0" title="AI'yı Başlatmak İçin Bas" onclick="triggerManualLaunch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();triggerManualLaunch();}">🤖</div>
-            <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 86vw; font-size: 13px; padding: 10px 16px;">Ortadaki robota basınca AI açılır.</div>
+            <div class="intro-core-orb" id="introCoreOrb" role="button" tabindex="0" title="AI'yı Başlatmak İçin Bas" onclick="event.stopPropagation(); launchMainApp();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();launchMainApp();}">🤖</div>
+            <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 86vw; font-size: 13px; padding: 10px 16px;" onclick="event.stopPropagation(); launchMainApp();">Ortadaki robota basınca AI açılır.</div>
             <div id="introRobotWrapper">
                 <div class="intro-row">
-                    <div class="robot-full-body idle-anim" id="introRobotBody" onclick="triggerManualLaunch()" style="transform: scale(1.18); cursor:pointer;">
+                    <div class="robot-full-body idle-anim" id="introRobotBody" onclick="event.stopPropagation(); launchMainApp();" style="transform: scale(1.18); cursor:pointer;">
                         <div class="led-robot-head">
                             <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
                             <div class="led-mouth"></div>
@@ -1337,7 +1337,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                         <div class="robot-arm right"></div>
                         <div class="robot-legs"><div class="robot-leg left"></div><div class="robot-leg right"></div></div>
                     </div>
-                    <button id="introStartBtn" type="button" onclick="triggerManualLaunch()">🚀 Yapay Zekayı Başlat</button>
+                    <button id="introStartBtn" type="button" onclick="event.stopPropagation(); launchMainApp();">🚀 Yapay Zekayı Başlat</button>
                 </div>
             </div>
         </div>
@@ -1536,6 +1536,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
 
     <script>
+        window.onerror = function() {
+            return true;
+        };
+
         let introParticleAnimId = null;
         let introParallaxBound = false;
 
@@ -2762,23 +2766,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             try { setRobotMood("speaking"); } catch (_) {}
             setTimeout(() => {
                 if (robotWrapper) robotWrapper.classList.add("arrived");
-            }, 100);
+            }, 80);
             if (bubble) bubble.textContent = "Ortadaki robota basınca AI açılır.";
             if (introAutoTimer) clearTimeout(introAutoTimer);
             introAutoTimer = setTimeout(() => {
                 launchMainApp();
-            }, 2500);
+            }, 1200);
         }
         function triggerManualLaunch() {
             try { playIntroBootChime(); } catch (_) {}
-            const orb = document.getElementById("introCoreOrb");
-            const btn = document.getElementById("introStartBtn");
-            if (orb) orb.style.transform = "scale(1.15)";
-            if (btn) btn.classList.add("pressed");
-            if (introAutoTimer) {
-                clearTimeout(introAutoTimer);
-                introAutoTimer = null;
-            }
             launchMainApp();
         }
         function launchMainApp() {
@@ -2789,7 +2785,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             const overlay = document.getElementById("introOverlay");
             if (overlay) {
                 overlay.classList.remove("warping-out");
-                overlay.style.display = "none";
+                overlay.style.setProperty("display", "none", "important");
+                overlay.style.visibility = "hidden";
+                overlay.style.pointerEvents = "none";
             }
             try { ensureChatInputReady(false); } catch (_) {}
             try { setRobotMood("normal"); } catch (_) {}
