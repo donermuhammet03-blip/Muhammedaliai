@@ -245,9 +245,7 @@ def get_system_persona(coding_mode=False, custom_knowledge=None, user_profile=No
     persona += (
         "\n\n[ZORUNLU ÖZEL TALİMATLAR & KALICI HAFIZA]\n"
         "Muhammet Ali aşağıdaki kuralları ve bilgileri özellikle ekledi. Her"
-        " yanıtında bunları kesinlikle uygula (örneğin 'her zaman gül' gibi bir"
-        " kural varsa her cevabında neşeli, gülümseyen/kahkahalı ifadeler,"
-        " haha/hehe/😄/😂 gibi tonlar ve esprili neşe kullan):\n"
+        " yanıtında bunları kesinlikle uygula:\n"
         + formatted_items
     )
 
@@ -487,6 +485,7 @@ def ask_ai_engine(
     coding_mode=False,
     saved_images=None,
     user_profile=None,
+    extra_images=None,
 ):
   if not GROQ_API_KEYS:
     return (
@@ -531,31 +530,49 @@ def ask_ai_engine(
   last_error = "Bilinmeyen hata"
   active_models = get_active_groq_models()
 
+  all_imgs = []
   if image_data:
-    try:
-      if not image_data.startswith("data:image"):
-        image_data = f"data:image/jpeg;base64,{image_data}"
+    all_imgs.append(image_data)
+  if isinstance(extra_images, list):
+    for item in extra_images:
+      if item and item not in all_imgs:
+        all_imgs.append(item)
 
+  if all_imgs:
+    try:
+      formatted_imgs = []
+      for raw_img in all_imgs[:4]:
+        if raw_img.startswith("data:image"):
+          formatted_imgs.append(raw_img)
+        else:
+          formatted_imgs.append(f"data:image/jpeg;base64,{raw_img}")
+
+      multi_note = (
+          f" ({len(formatted_imgs)} görsel/kare birlikte gönderildi)"
+          if len(formatted_imgs) > 1
+          else ""
+      )
       vision_prompt = (
-          f"{prompt_text.strip()} — Bu görüntüdeki hareketi/sahneyi dikkatle"
-          " incele; istenen özelliği oyuna ekleyecek şekilde kanka tarzında"
-          " yanıtla ve ```html ... ``` kodu ver Reis."
+          f"{prompt_text.strip()}{multi_note} — Bu görüntüdeki/karelerdeki"
+          " hareketi veya sahneyi dikkatle incele; istenen özelliği oyuna"
+          " ekleyecek şekilde kanka tarzında yanıtla ve ```html ... ``` kodu"
+          " ver Reis."
           if prompt_text and prompt_text.strip()
           else (
-              "Bu görüntüde/videodan alınan karede tam olarak ne var Reis?"
+              f"Bu görüntüde/karelerde{multi_note} tam olarak ne var Reis?"
               " Hareketi veya sahneyi inceleyip kanka tarzında net anlat Reis."
           )
       )
 
+      content_blocks = [{"type": "text", "text": vision_prompt}]
+      for f_img in formatted_imgs:
+        content_blocks.append(
+            {"type": "image_url", "image_url": {"url": f_img}}
+        )
+
       vision_messages = [
           {"role": "system", "content": persona},
-          {
-              "role": "user",
-              content: [
-                  {"type": "text", "text": vision_prompt},
-                  {"type": "image_url", "image_url": {"url": image_data}},
-              ],
-          },
+          {"role": "user", "content": content_blocks},
       ]
 
       preferred_vision = [
@@ -607,8 +624,8 @@ def ask_ai_engine(
       last_error = str(e_outer_vis)
 
     return (
-        "Videodan kareyi aldım ve yuvarlanma/hareket mekaniğini oyuna"
-        " ekledim Reis. Aşağıdaki Oynat tuşuna basıp test edebilirsin Reis.\n\n"
+        "Gönderdiğin kareleri aldım ve hareket mekaniğini oyuna ekledim"
+        " Reis. Aşağıdaki Oynat tuşuna basıp test edebilirsin Reis.\n\n"
         + build_game_roll_fallback_code(prompt_text or "yuvarlanma")
     )
 
@@ -818,12 +835,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             border-radius: 12px; margin: 8px 0; overflow: hidden;
         }
         .code-block-header {
-            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
             background: rgba(255, 255, 255, 0.05); padding: 5px 10px; font-size: 11px; color: #bbb;
         }
+        .code-btn-group { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
         .btn-play-code {
             background: #28a745; color: #fff; border: none; border-radius: 8px;
-            padding: 4px 10px; font-size: 11px; font-weight: bold; cursor: pointer;
+            padding: 4px 9px; font-size: 11px; font-weight: bold; cursor: pointer;
+        }
+        .btn-copy-code, .btn-dl-code {
+            background: #2a2a2a; color: #ffcc00; border: 1px solid rgba(255, 204, 0, 0.5);
+            border-radius: 8px; padding: 3px 8px; font-size: 11px; font-weight: bold; cursor: pointer;
+        }
+        body.coding-mode .btn-copy-code, body.coding-mode .btn-dl-code {
+            color: #00ff66; border-color: rgba(0, 255, 102, 0.5); background: #0c2013;
         }
         .btn-fix-code {
             background: #ff9800; color: #000; border: none; border-radius: 8px;
@@ -844,6 +869,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             border: 2px solid #28a745; border-radius: 18px; padding: 12px;
             display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
         }
+        .code-runner-panel.runner-fullscreen {
+            max-width: 100vw; width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0;
+        }
+        .code-runner-panel.runner-fullscreen #runnerPreviewFrame {
+            height: 62dvh;
+        }
         #runnerCodeEditor {
             width: 100%; min-height: 95px; background: #0e0e0e; color: #00ff88;
             border: 1px solid #444; border-radius: 12px; padding: 8px;
@@ -853,9 +884,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             width: 100%; height: 250px; background: #0b101b; border: 1px solid #444; border-radius: 12px;
         }
         #runnerConsoleOutput {
-            display: none; background: #0b0b0b; color: #7dffb3; border: 1px solid #333;
-            border-radius: 12px; padding: 10px; font-family: Consolas, Monaco, 'Courier New', monospace;
-            font-size: 12px; white-space: pre-wrap; max-height: 180px; overflow-y: auto;
+            display: none; background: #0b0b0b; color: #ff8a8a; border: 1px solid #522;
+            border-radius: 12px; padding: 8px 10px; font-family: Consolas, Monaco, 'Courier New', monospace;
+            font-size: 11px; white-space: pre-wrap; max-height: 110px; overflow-y: auto;
         }
         #runnerFixNote {
             font-size: 12px; color: #ffcc00; background: rgba(255, 152, 0, 0.12);
@@ -888,7 +919,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .btn-yellow { background: var(--main-yellow); color: black; border: none; padding: 7px 10px; border-radius: 12px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2); font-size: 12px; white-space: nowrap; text-decoration: none; display: inline-block; }
         .btn-red { background: #d9534f; color: white; border: none; padding: 7px 10px; border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
 
-        .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 12px; padding: 5px 10px; margin-bottom: 6px; font-size: 12px; }
+        .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 12px; padding: 5px 10px; margin-bottom: 6px; font-size: 12px; flex-wrap: wrap; }
+        .chat-title-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
         .btn-rename { background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow); border-radius: 9px; padding: 3px 8px; cursor: pointer; font-size: 11px; font-weight: bold; white-space: nowrap; }
 
         #chatbox {
@@ -899,7 +931,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.keyboard-open #chatbox { height: 20dvh; min-height: 90px; }
         body.keyboard-open #miniRobotContainer { display: none !important; }
         .msg-user { color: var(--main-yellow); font-weight: bold; text-align: left; margin-bottom: 8px; white-space: normal; word-break: break-word; line-height: 1.4; font-size: 13px; }
-        .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 8px; background: #2a2a2a; padding: 9px 10px; border-radius: 16px; border-left: 4px solid var(--main-yellow); position: relative; white-space: normal; word-break: break-word; line-height: 1.4; font-size: 13px; }
+        .msg-bot { color: #f1f1f1; text-align: left; margin-bottom: 8px; background: #2a2a2a; padding: 9px 10px; border-radius: 16px; border-left: 4px solid var(--main-yellow); position: relative; white: normal; word-break: break-word; line-height: 1.4; font-size: 13px; }
         .audio-controls { margin-top: 6px; display: flex; gap: 5px; flex-wrap: wrap; }
         .btn-audio { background: #333; color: var(--main-yellow); border: 1px solid var(--main-yellow); padding: 3px 8px; border-radius: 9px; font-size: 11px; cursor: pointer; text-decoration: none; display: inline-block; }
         .timer-badge { font-size: 11px; color: var(--main-yellow); margin-top: 4px; display: block; opacity: 0.9; }
@@ -915,7 +947,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .upload-box { background: var(--card-bg); padding: 12px; border-radius: 16px; text-align: center; margin-bottom: 10px; border: 1px dashed var(--main-yellow); }
         .cam-prompt-label { text-align: center; font-weight: bold; color: var(--main-yellow); margin-top: 8px; margin-bottom: 6px; font-size: 13px; }
         #chatImagePreviewArea { display: none; background: #2a2a2a; border: 1.5px dashed var(--main-yellow); border-radius: 14px; padding: 8px; margin-bottom: 6px; text-align: center; }
-        #chatImgPreview { max-height: 95px; max-width: 90%; border-radius: 10px; margin-top: 4px; border: 1px solid var(--main-yellow); object-fit: contain; display: block; margin-left: auto; margin-right: auto; }
+        .multi-preview-strip { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+        .multi-preview-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--main-yellow); }
 
         @media (orientation: landscape) and (max-height: 540px) {
             body { padding: 6px 12px calc(8px + var(--kb-inset)); }
@@ -931,12 +964,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .chats-drawer-panel { width: 84%; max-width: 360px; height: 100%; background: #181818; border-left: 2px solid var(--main-yellow); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
         body.coding-mode .chats-drawer-panel { border-left-color: #00ff66; background: #07140b; color: #00ff66; }
         body.coding-mode .chats-drawer-panel h3 { color: #00ff66 !important; }
-        .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .drawer-search-input {
+            width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #444;
+            background: #222; color: #fff; font-size: 12px; outline: none;
+        }
+        body.coding-mode .drawer-search-input {
+            border-color: rgba(0, 255, 102, 0.45); background: #0d2214; color: #b8ffd2;
+        }
+        .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
         .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
+        .chat-item-btns { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
         .btn-chat-item-rename {
             background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow);
-            border-radius: 9px; padding: 4px 8px; font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+            border-radius: 9px; padding: 4px 7px; font-size: 11px; font-weight: 800; cursor: pointer;
+        }
+        .btn-chat-item-del {
+            background: #5c1f1f; color: #ffb3b3; border: 1px solid #d9534f;
+            border-radius: 9px; padding: 4px 7px; font-size: 11px; font-weight: 800; cursor: pointer;
         }
         body.coding-mode .btn-chat-item-rename {
             color: #00ff66; border-color: #00ff66; background: #0d2214;
@@ -964,7 +1009,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .led-eye { width: 7px; height: 7px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
         .led-mouth { width: 15px; height: 2.5px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
         .robot-torso { width: 36px; height: 30px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 7px; margin-top: 2px; position: relative; z-1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
-        #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-index: 5; }
+        #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-5; }
         #robotHeldPhoto img { width: 100%; height: 100%; object-fit: cover; }
         .robot-heart { width: 8px; height: 8px; background: var(--current-led, var(--led-color)); border-radius: 50%; box-shadow: 0 0 7px var(--current-led, var(--led-color)); z-index: 6; }
         .robot-arm { width: 6px; height: 20px; background: var(--current-led, var(--led-color)); border-radius: 4px; position: absolute; top: 44px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transform-origin: top center; }
@@ -1071,14 +1116,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         <div class="chat-title-bar">
             <span id="currentChatTitleLabel">Sohbet: Yeni Sohbet</span>
-            <span id="savedImgCountLabel" style="font-size:11px; color:#aaa;">📷 0 görsel</span>
+            <div class="chat-title-actions">
+                <button type="button" class="btn-rename" onclick="copyCurrentChatText()">📋 Kopyala</button>
+                <span id="savedImgCountLabel" style="font-size:11px; color:#aaa;">📷 0 görsel</span>
+            </div>
         </div>
 
         <div id="chatbox"></div>
 
         <div id="chatImagePreviewArea">
-            <div style="font-size: 12px; font-weight: bold; color: var(--main-yellow);">Seçilen görsel/video karesi hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.</div>
-            <img id="chatImgPreview" src="" alt="Önizleme">
+            <div id="chatPreviewSummary" style="font-size: 12px; font-weight: bold; color: var(--main-yellow);">Seçilen görsel/video karesi hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.</div>
+            <div id="chatPreviewThumbs" class="multi-preview-strip"></div>
             <div style="margin-top: 6px; display: flex; gap: 6px; justify-content: center;">
                 <button class="btn-yellow" style="background:#28a745; color:white; font-size: 11px; padding: 5px 9px;" onclick="sendMsg(true)">⚡ Gönder</button>
                 <button class="btn-red" style="font-size: 11px; padding: 5px 9px;" onclick="clearChatImage()">❌ Kaldır</button>
@@ -1086,7 +1134,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
 
         <div class="input-area">
-            <input type="file" id="chatFileInput" accept="image/*,video/*" style="display:none;" onchange="handleChatMediaSelect(event)">
+            <input type="file" id="chatFileInput" accept="image/*,video/*" multiple style="display:none;" onchange="handleChatMediaSelect(event)">
             <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Fotoğraf veya Video Yükle">📷</button>
             <input type="text" id="userInput" placeholder="Mesaj veya 'Bunu oyuna ekle' yaz..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMsg(false); }">
             <button class="btn-yellow" onclick="startVoice('userInput')">🎙️</button>
@@ -1100,6 +1148,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
             <button class="btn-yellow" style="flex:1;" onclick="startCam()">Aç</button>
             <button class="btn-yellow" style="flex:1;" onclick="switchCam()">Çevir</button>
+            <button class="btn-yellow" style="flex:1;" onclick="captureCamToGalleryAndChat()">📸 Galeriye Kaydet</button>
             <button class="btn-red" style="flex:1;" onclick="stopCam()">Kapat</button>
         </div>
         <div class="cam-prompt-label">Fotoğraf hakkında bir şey sormak istiyor musunuz Reis?</div>
@@ -1121,18 +1170,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <div id="galleryTab" class="tab-content">
         <div class="upload-box">
-            <input type="file" id="fileInput" accept="image/*" style="display:none;" onchange="uploadImage()">
+            <input type="file" id="fileInput" accept="image/*" multiple style="display:none;" onchange="uploadImage()">
             <button class="btn-yellow" onclick="document.getElementById('fileInput').click()">📷 Galeriye Fotoğraf Yükle</button>
         </div>
         <div class="gallery-grid" id="galleryGrid"></div>
     </div>
 
     <div id="codeRunnerModal" onclick="if(event.target===this) closeCodeRunner()">
-        <div class="code-runner-panel">
+        <div class="code-runner-panel" id="codeRunnerPanelBox">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
                 <strong id="runnerTitle" style="color:#00ff88; font-size:13px;">▶️ Kod Oynatıcı</strong>
                 <div style="display:flex; gap:5px; flex-wrap:wrap;">
                     <button type="button" class="btn-play-code" onclick="executeRunnerCode()">🔄 Oynat</button>
+                    <button type="button" class="btn-audio" id="btnRunnerFullscreen" onclick="toggleRunnerFullscreen()">⛶ Tam Ekran</button>
                     <button type="button" class="btn-fix-code" id="btnFixCodeInRunner" onclick="fixRunnerCodeWithAI()">🔧 Hatayı Bul & Düzelt</button>
                     <button type="button" class="btn-audio" onclick="sendRunnerCodeToChat()">💬 Sohbete At</button>
                     <button type="button" class="btn-red" style="padding:4px 9px; font-size:11px;" onclick="closeCodeRunner()">✕</button>
@@ -1151,8 +1201,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <h3 style="margin:0; color:var(--main-yellow);">💬 Sohbetlerin</h3>
                 <button class="btn-red" onclick="closeChatsDrawer()">✕</button>
             </div>
+            <input type="text" id="chatSearchInput" class="drawer-search-input" placeholder="Sohbetlerde ara..." oninput="renderDrawerChats()">
             <button class="btn-yellow" onclick="newChat(); closeChatsDrawer();">+ Yeni Sohbet Başlat</button>
             <button class="btn-yellow" onclick="renameCurrentChat()">✏️ Sohbete Ad Ver</button>
+            <button class="btn-yellow" onclick="copyCurrentChatText()">📋 Sohbeti Kopyala</button>
             <button class="btn-yellow" id="codeModeBtn" style="background:#14281a; color:#00ff66; border:1.5px solid #00ff66;" onclick="toggleCodingMode()">💻 Kodlama Modu: Kapalı</button>
             <button class="btn-yellow" id="robotToggleBtn" style="background:#00ffcc; color:#000;" onclick="toggleMiniRobot()">🤖 LED Robot Aktif</button>
             <button class="btn-red" onclick="resetLastNameOnly(); closeChatsDrawer();">🔁 Soyadı Resetle</button>
@@ -1216,6 +1268,32 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <script>
+        const ROBOT_QUOTES = {
+            codingOn: [
+                "Kodlama modu yandı Reis, 3D sahneleri dizeyim Reis.",
+                "Yeşil ekran açıldı Reis, bug bırakmayız Reis.",
+                "Klavye ısındı Reis, sağlam kod basıyoruz Reis."
+            ],
+            codingOff: [
+                "Normal moda geçtik Reis, sohbete devam Reis.",
+                "Kanka moduna döndüm Reis, ne lazım Reis?"
+            ],
+            summon: [
+                "Geldim Reis, emrindeyim Reis.",
+                "Buradayım Reis, sürükle veya soru sor Reis.",
+                "Tam gaz yanındayım Reis."
+            ],
+            move: [
+                "Kaydım Reis, yeni konumdayım Reis.",
+                "Devriye tamam Reis, sırada ne var Reis?",
+                "Kıpırdadım Reis, gözüm sende Reis."
+            ]
+        };
+        function pickRobotQuote(category) {
+            const arr = ROBOT_QUOTES[category] || ["Buradayım Reis."];
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
         const SUFLE_TRACK = {
             name: "Sufle",
             wave: "triangle",
@@ -1482,25 +1560,60 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             };
         }
 
-        function handleChatMediaSelect(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            if (file.type && file.type.startsWith("video/")) {
-                extractVideoFrameToBase64(file, (frameDataUrl) => {
-                    if (!frameDataUrl) return;
-                    selectedChatBase64Image = frameDataUrl;
-                    document.getElementById("chatImgPreview").src = selectedChatBase64Image;
-                    document.getElementById("chatImagePreviewArea").style.display = "block";
-                });
+        function renderChatMediaPreview() {
+            const area = document.getElementById("chatImagePreviewArea");
+            const thumbs = document.getElementById("chatPreviewThumbs");
+            const summary = document.getElementById("chatPreviewSummary");
+            if (!area || !thumbs || !summary) return;
+            const list = selectedChatBase64Image ? [selectedChatBase64Image, ...selectedExtraChatImages] : selectedExtraChatImages.slice();
+            if (!list.length) {
+                area.style.display = "none";
+                thumbs.innerHTML = "";
                 return;
             }
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                selectedChatBase64Image = e.target.result;
-                document.getElementById("chatImgPreview").src = selectedChatBase64Image;
-                document.getElementById("chatImagePreviewArea").style.display = "block";
-            };
-            reader.readAsDataURL(file);
+            summary.innerText = list.length > 1
+                ? `${list.length} görsel/kare hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.`
+                : "Seçilen görsel/video karesi hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.";
+            thumbs.innerHTML = "";
+            list.forEach(src => {
+                const img = document.createElement("img");
+                img.src = src;
+                img.className = "multi-preview-thumb";
+                thumbs.appendChild(img);
+            });
+            area.style.display = "block";
+        }
+
+        function handleChatMediaSelect(event) {
+            const files = Array.from(event.target.files || []);
+            if (!files.length) return;
+            let processed = 0;
+            const collected = [];
+            files.slice(0, 4).forEach(file => {
+                if (file.type && file.type.startsWith("video/")) {
+                    extractVideoFrameToBase64(file, (frameDataUrl) => {
+                        if (frameDataUrl) collected.push(frameDataUrl);
+                        processed++;
+                        if (processed === Math.min(files.length, 4) && collected.length) {
+                            selectedChatBase64Image = collected[0];
+                            selectedExtraChatImages = collected.slice(1);
+                            renderChatMediaPreview();
+                        }
+                    });
+                } else {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        if (e.target && e.target.result) collected.push(e.target.result);
+                        processed++;
+                        if (processed === Math.min(files.length, 4) && collected.length) {
+                            selectedChatBase64Image = collected[0];
+                            selectedExtraChatImages = collected.slice(1);
+                            renderChatMediaPreview();
+                        }
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
         }
 
         function handleRobotModalMedia(event) {
@@ -1713,6 +1826,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         let lastRunnerErrorText = "";
         let activeBlobUrl = null;
         let isCodeRunnerOpen = false;
+        let isRunnerFullscreen = false;
 
         function ensureChatInputReady(focusIt = false) {
             const input = document.getElementById("userInput");
@@ -1729,6 +1843,51 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             window.__CODE_SNIPPETS__.push({ lang: lang || "html", code: code || "" });
             return idx;
         }
+        function copyCodeSnippet(idx, btnEl) {
+            const item = window.__CODE_SNIPPETS__[idx];
+            if (!item) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(item.code).catch(() => {});
+            }
+            if (btnEl) {
+                const old = btnEl.innerText;
+                btnEl.innerText = "✓ Kopyalandı";
+                setTimeout(() => { btnEl.innerText = old; }, 1200);
+            }
+        }
+        function downloadCodeSnippet(idx) {
+            const item = window.__CODE_SNIPPETS__[idx];
+            if (!item) return;
+            const ext = (item.lang || "").toLowerCase().includes("py") ? "py" : ((item.lang || "").toLowerCase().includes("js") ? "js" : "html");
+            const blob = new Blob([item.code || ""], { type: "text/plain;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `muhammed_ali_kod.${ext}`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        function appendRunnerErrorLine(msg) {
+            lastRunnerErrorText = msg;
+            const out = document.getElementById("runnerConsoleOutput");
+            if (!out) return;
+            out.style.display = "block";
+            out.innerText = (out.innerText ? out.innerText + "\n" : "") + msg;
+        }
+        window.addEventListener("message", (ev) => {
+            if (ev && ev.data && ev.data.__runnerErr) {
+                appendRunnerErrorLine("Hata: " + ev.data.__runnerErr);
+            }
+        });
+        function toggleRunnerFullscreen() {
+            isRunnerFullscreen = !isRunnerFullscreen;
+            const panel = document.getElementById("codeRunnerPanelBox");
+            const btn = document.getElementById("btnRunnerFullscreen");
+            if (panel) panel.classList.toggle("runner-fullscreen", isRunnerFullscreen);
+            if (btn) btn.innerText = isRunnerFullscreen ? "🗗 Küçült" : "⛶ Tam Ekran";
+        }
         function focusRunnerIframe() {
             const frame = document.getElementById("runnerPreviewFrame");
             if (!frame || frame.style.display === "none") return;
@@ -1739,6 +1898,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (!item) return;
             activeRunnerLang = (item.lang || "html").toLowerCase();
             lastRunnerErrorText = "";
+            isRunnerFullscreen = false;
+            document.getElementById("codeRunnerPanelBox")?.classList.remove("runner-fullscreen");
+            const fsBtn = document.getElementById("btnRunnerFullscreen");
+            if (fsBtn) fsBtn.innerText = "⛶ Tam Ekran";
+            const cons = document.getElementById("runnerConsoleOutput");
+            if (cons) { cons.style.display = "none"; cons.innerText = ""; }
             document.getElementById("runnerTitle").innerText = "▶️ Kod Oynatıcı (" + (item.lang || "kod") + ")";
             document.getElementById("runnerCodeEditor").value = item.code;
             document.getElementById("codeRunnerModal").style.display = "flex";
@@ -1748,6 +1913,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function closeCodeRunner() {
             isCodeRunnerOpen = false;
+            isRunnerFullscreen = false;
+            document.getElementById("codeRunnerPanelBox")?.classList.remove("runner-fullscreen");
             document.getElementById("codeRunnerModal").style.display = "none";
             const frame = document.getElementById("runnerPreviewFrame");
             if (frame) { frame.removeAttribute("src"); frame.srcdoc = ""; }
@@ -1769,11 +1936,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function executeRunnerCode() {
             const code = document.getElementById("runnerCodeEditor").value || "";
             const frame = document.getElementById("runnerPreviewFrame");
+            const cons = document.getElementById("runnerConsoleOutput");
+            if (cons) { cons.style.display = "none"; cons.innerText = ""; }
+            lastRunnerErrorText = "";
             if (!code.trim()) return;
             frame.style.display = "block";
+            const errHook = `<script>window.onerror=function(m,u,l){parent.postMessage({__runnerErr:(m||'')+(l?' (satır '+l+')':'')},'*');};window.addEventListener('unhandledrejection',function(e){parent.postMessage({__runnerErr:String(e.reason||'Promise hatası')},'*');});<\/script>`;
             let doc = code;
             if (!/<html[\s>]/i.test(doc)) {
-                doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body style="margin:0;background:#111;color:#fff;">${doc}</body></html>`;
+                doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">${errHook}</head><body style="margin:0;background:#111;color:#fff;">${doc}</body></html>`;
+            } else if (/<head[\s>]/i.test(doc)) {
+                doc = doc.replace(/<head([^>]*)>/i, `<head$1>${errHook}`);
+            } else {
+                doc = errHook + doc;
             }
             loadIntoFrame(frame, doc);
             setTimeout(focusRunnerIframe, 80);
@@ -1781,9 +1956,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function fixRunnerCodeWithAI() {
             const currentCode = document.getElementById("runnerCodeEditor").value || "";
             if (!currentCode.trim()) return;
+            const errPart = lastRunnerErrorText ? `Yakalanan hata: ${lastRunnerErrorText}\n` : "";
             const inp = ensureChatInputReady(true);
             closeCodeRunner();
-            if (inp) inp.value = "Bu koddaki hatayı bul ve düzeltilmiş tam kodu ver Reis:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
+            if (inp) inp.value = `${errPart}Bu koddaki hatayı bul ve düzeltilmiş tam kodu ver Reis:\n\`\`\`${activeRunnerLang}\n${currentCode}\n\`\`\``;
             sendMsg(false);
         }
         function sendRunnerCodeToChat() {
@@ -1798,7 +1974,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         let chatHistory = [], savedImages = [], currentChatFile = null, currentChatTitle = "Yeni Sohbet", chatsMeta = [];
         let facingMode = "user", videoStream = null, isCodingMode = false, isRobotActive = true;
-        let typingInterval = null, selectedChatBase64Image = null, selectedRobotBase64Image = null;
+        let typingInterval = null, selectedChatBase64Image = null, selectedExtraChatImages = [], selectedRobotBase64Image = null;
         let robotPosX = 12, robotPosY = Math.max(80, window.innerHeight - 190), walkDirection = 1, walkTimer = null, matrixInterval = null, introAutoTimer = null;
         let isDraggingRobot = false, dragMoved = false, dragOffsetX = 0, dragOffsetY = 0;
 
@@ -1827,6 +2003,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             robotPosY += dy;
             robotElem.classList.add("walking");
             clampRobotToViewport();
+            speakSlowlyAndType(pickRobotQuote("move"));
             setTimeout(() => robotElem.classList.remove("walking"), 320);
         }
 
@@ -1909,10 +2086,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 if (drawerBtn) drawerBtn.innerText = "🤖 LED Robot Aktif";
                 syncRobotShortcutUI();
                 startRobotRoaming();
-                speakSlowlyAndType("Geldim Reis, sürükleyebilir veya oklarla hareket ettirebilirsin Reis.");
+                speakSlowlyAndType(pickRobotQuote("summon"));
             } else {
                 if (robot && robot.style.display === "none") { robot.style.display = "flex"; clampRobotToViewport(); }
-                speakSlowlyAndType("Buradayım Reis, sürükle veya soru sor Reis.");
+                speakSlowlyAndType(pickRobotQuote("summon"));
             }
         }
         function startMatrixRain() {
@@ -1940,13 +2117,46 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const btn = document.getElementById("codeModeBtn");
             document.body.classList.toggle("coding-mode", isCodingMode);
             btn.innerText = isCodingMode ? "💻 Kodlama Modu: Açık" : "💻 Kodlama Modu: Kapalı";
-            if (isCodingMode) { startMatrixRain(); if (isRobotActive) speakSlowlyAndType("Kodlama modu açık Reis."); }
-            else { stopMatrixRain(); if (isRobotActive) speakSlowlyAndType("Normal moda döndük Reis."); }
+            if (isCodingMode) { startMatrixRain(); if (isRobotActive) speakSlowlyAndType(pickRobotQuote("codingOn")); }
+            else { stopMatrixRain(); if (isRobotActive) speakSlowlyAndType(pickRobotQuote("codingOff")); }
         }
         function updateChatHeaderUI() {
             document.getElementById("currentChatTitleLabel").innerText = "Sohbet: " + currentChatTitle;
             document.getElementById("savedImgCountLabel").innerText = "📷 " + savedImages.length + " görsel";
             ensureChatInputReady(false);
+        }
+        function copyCurrentChatText() {
+            if (!chatHistory || !chatHistory.length) return;
+            const lines = chatHistory.map(m => `${m.sender === "user" ? "Sen" : "MUHAMMED ALİ AI"}: ${String(m.text || "").replace(/<br>/g, "\n")}`);
+            const textOut = lines.join("\n\n");
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(textOut).catch(() => {});
+            }
+            speakSlowlyAndType("Sohbet kopyalandı Reis.");
+        }
+        function deleteSpecificChat(targetFile) {
+            if (!targetFile) return;
+            const localMap = readLocalChatsMap();
+            if (localMap[targetFile]) {
+                delete localMap[targetFile];
+                writeLocalChatsMap(localMap);
+            }
+            chatsMeta = chatsMeta.filter(it => it.file !== targetFile);
+            if (currentChatFile === targetFile) {
+                currentChatFile = chatsMeta.length ? chatsMeta[0].file : null;
+                currentChatTitle = chatsMeta.length ? chatsMeta[0].title : "Yeni Sohbet";
+                chatHistory = [];
+                savedImages = [];
+                updateChatHeaderUI();
+                renderChat();
+            }
+            applyChatsSelectAndAutoOpen(chatsMeta, false);
+            renderDrawerChats();
+            apiFetch("/delete_chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ chat_file: targetFile, client_uid: CLIENT_UID })
+            }).catch(() => {});
         }
         function openChatsDrawer() {
             loadKnowledgeList();
@@ -1960,12 +2170,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function renderDrawerChats() {
             const box = document.getElementById("drawerChatsList");
+            const q = (document.getElementById("chatSearchInput")?.value || "").trim().toLowerCase();
             box.innerHTML = "";
-            if (!chatsMeta.length) {
-                box.innerHTML = "<div style='color:#aaa; font-size:13px;'>Henüz kayıtlı sohbet yok Reis.</div>";
+            const filtered = q
+                ? chatsMeta.filter(it => (it.title || "").toLowerCase().includes(q) || (it.file || "").toLowerCase().includes(q))
+                : chatsMeta;
+            if (!filtered.length) {
+                box.innerHTML = "<div style='color:#aaa; font-size:13px;'>Eşleşen sohbet yok Reis.</div>";
                 return;
             }
-            chatsMeta.forEach(item => {
+            filtered.forEach(item => {
                 const div = document.createElement("div");
                 div.className = "chat-list-item " + (item.file === currentChatFile ? "active-chat" : "");
                 const titleDiv = document.createElement("div");
@@ -1973,17 +2187,31 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 titleDiv.innerText = item.title || "Yeni Sohbet";
                 titleDiv.onclick = () => { loadChat(item.file); closeChatsDrawer(); };
 
+                const btnsWrap = document.createElement("div");
+                btnsWrap.className = "chat-item-btns";
+
                 const renameBtn = document.createElement("button");
                 renameBtn.type = "button";
                 renameBtn.className = "btn-chat-item-rename";
-                renameBtn.innerText = "✏️ Ad Ver";
+                renameBtn.innerText = "✏️";
                 renameBtn.onclick = (e) => {
                     e.stopPropagation();
                     renameSpecificChat(item.file, item.title || "Yeni Sohbet");
                 };
 
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "btn-chat-item-del";
+                delBtn.innerText = "🗑️";
+                delBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deleteSpecificChat(item.file);
+                };
+
+                btnsWrap.appendChild(renameBtn);
+                btnsWrap.appendChild(delBtn);
                 div.appendChild(titleDiv);
-                div.appendChild(renameBtn);
+                div.appendChild(btnsWrap);
                 box.appendChild(div);
             });
         }
@@ -2072,8 +2300,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function clearChatImage() {
             selectedChatBase64Image = null;
+            selectedExtraChatImages = [];
             document.getElementById("chatFileInput").value = "";
-            document.getElementById("chatImagePreviewArea").style.display = "none";
+            renderChatMediaPreview();
         }
         function setRobotThinking(thinking, imageUrl = null) {
             const robot = document.getElementById("miniRobotContainer");
@@ -2191,7 +2420,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 const lang = (match[1] || "html").trim();
                 const codeBody = match[2].replace(/\n$/, "");
                 const snipIdx = registerCodeSnippet(lang, codeBody);
-                result += `<div class="code-block-wrap"><div class="code-block-header"><span>${escapeHtml(lang)}</span><button type="button" class="btn-play-code" onclick="openCodeRunner(${snipIdx})">▶️ Oynat</button></div><pre><code>${escapeHtml(codeBody)}</code></pre></div>`;
+                result += `<div class="code-block-wrap"><div class="code-block-header"><span>${escapeHtml(lang)}</span><div class="code-btn-group"><button type="button" class="btn-copy-code" onclick="copyCodeSnippet(${snipIdx}, this)">📋 Kopyala</button><button type="button" class="btn-dl-code" onclick="downloadCodeSnippet(${snipIdx})">💾 İndir</button><button type="button" class="btn-play-code" onclick="openCodeRunner(${snipIdx})">▶️ Oynat</button></div></div><pre><code>${escapeHtml(codeBody)}</code></pre></div>`;
                 lastIndex = codeRegex.lastIndex;
             }
             result += escapeHtml(text.slice(lastIndex)).replace(/\n/g, "<br>");
@@ -2245,7 +2474,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (!input) return;
             const msg = isDirectImage ? "" : input.value.trim();
             const sentImage = selectedChatBase64Image;
-            if (!msg && !sentImage) return;
+            const extraImgs = selectedExtraChatImages.slice();
+            if (!msg && !sentImage && !extraImgs.length) return;
             input.value = "";
             clearChatImage();
 
@@ -2266,7 +2496,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({
                     message: msg, chat_file: currentChatFile, coding_mode: isCodingMode,
-                    image: sentImage, user_profile: currentUserProfile, client_uid: CLIENT_UID
+                    image: sentImage, extra_images: extraImgs, user_profile: currentUserProfile, client_uid: CLIENT_UID
                 })
             })
             .then(res => res.json())
@@ -2295,6 +2525,34 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 const le = document.getElementById(loadingId);
                 if (le) le.innerText = "Buradayım Reis.";
             });
+        }
+        function captureCamToGalleryAndChat() {
+            const video = document.getElementById("webcam");
+            if (!videoStream || !video.videoWidth || !video.videoHeight) {
+                document.getElementById("camStatus").innerText = "Önce kamerayı aç Reis.";
+                return;
+            }
+            const canvas = document.getElementById("camCanvas");
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+            selectedChatBase64Image = dataUrl;
+            renderChatMediaPreview();
+
+            fetch(dataUrl).then(r => r.blob()).then(blob => {
+                const fd = new FormData();
+                fd.append("file", blob, `cam_${Date.now()}.jpg`);
+                return apiFetch("/upload", { method: "POST", body: fd });
+            }).then(r => r.json()).then(data => {
+                if (data && data.success) {
+                    if (data.url && !savedImages.includes(data.url)) {
+                        savedImages.push(data.url);
+                        updateChatHeaderUI();
+                    }
+                    document.getElementById("camStatus").innerText = "Kare galeriye ve sohbete eklendi Reis.";
+                }
+            }).catch(() => {});
         }
         function sendCamMsg(isDirect) {
             const input = document.getElementById("camInput");
@@ -2347,9 +2605,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function uploadImage() {
             const fileInput = document.getElementById("fileInput");
             if (!fileInput.files.length) return;
-            const fd = new FormData();
-            fd.append("file", fileInput.files[0]);
-            apiFetch("/upload", { method: "POST", body: fd }).then(r => r.json()).then(data => { if (data.success) loadGallery(); });
+            const files = Array.from(fileInput.files);
+            Promise.all(files.map(f => {
+                const fd = new FormData();
+                fd.append("file", f);
+                return apiFetch("/upload", { method: "POST", body: fd }).then(r => r.json());
+            })).then(() => loadGallery());
         }
         function loadGallery() {
             apiFetch("/get_gallery").then(r => r.json()).then(files => {
@@ -2508,6 +2769,23 @@ def rename_chat():
   return jsonify({"success": True, "title": new_title})
 
 
+@app.route("/delete_chat", methods=["POST"])
+def delete_chat_route():
+  uid = _get_uid()
+  chats_dir = _get_user_chats_dir(uid)
+  req = request.json or {}
+  safe_name = secure_filename(req.get("chat_file", ""))
+  if not safe_name or safe_name == "custom_knowledge.json":
+    return jsonify({"success": False})
+  filepath = os.path.join(chats_dir, safe_name)
+  if os.path.exists(filepath):
+    try:
+      os.remove(filepath)
+    except Exception:
+      pass
+  return jsonify({"success": True})
+
+
 @app.route("/new_chat", methods=["POST"])
 def new_chat_route():
   uid = _get_uid()
@@ -2557,6 +2835,7 @@ def chat():
     raw_chat_file = req_data.get("chat_file")
     coding_mode = bool(req_data.get("coding_mode", False))
     image_data = req_data.get("image")
+    extra_images = req_data.get("extra_images") if isinstance(req_data.get("extra_images"), list) else []
     raw_profile = req_data.get("user_profile") if isinstance(req_data.get("user_profile"), dict) else {}
     user_profile = {
         "id": uid,
@@ -2599,6 +2878,7 @@ def chat():
         coding_mode=coding_mode,
         saved_images=saved_images,
         user_profile=user_profile,
+        extra_images=extra_images,
     )
 
     chat_file = secure_filename(raw_chat_file) if raw_chat_file else f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}.json"
