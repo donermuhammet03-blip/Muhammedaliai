@@ -230,117 +230,57 @@ def build_game_roll_fallback_code(prompt_text=""):
         if is_roll
         else "Oyuna Yeni Hareket Eklendi"
     )
-    return f"""```html
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{title_txt}</title>
-<style>
-  body {{ margin:0; background:#0b101b; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; overflow:hidden; }}
-  canvas {{ background:#152238; border:2px solid #ffcc00; border-radius:14px; max-width:96vw; max-height:70vh; }}
-  .hud {{ margin:8px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:13px; }}
-  button {{ background:#ffcc00; color:#000; border:none; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer; }}
-</style>
-</head>
-<body>
-<div class="hud">
-  <span>WASD / Oklar: Hareket</span>
-  <span>SPACE veya Yuvarlan: Yerde Yuvarlan (Kaçınma)</span>
-  <span id="statusTxt">Durum: Hazır</span>
-</div>
-<canvas id="gameCanvas" width="640" height="360"></canvas>
-<div class="hud">
-  <button id="rollBtn">🌀 Yuvarlan</button>
-</div>
-<script>
-const canvas = document.getElementById("gameCanvas");
-const ctx = canvas.getContext("2d");
-const statusTxt = document.getElementById("statusTxt");
-const keys = {{}};
-window.addEventListener("keydown", e => {{
-  keys[e.key.toLowerCase()] = true;
-  if (e.code === "Space") {{ e.preventDefault(); triggerRoll(); }}
-}});
-window.addEventListener("keyup", e => {{ keys[e.key.toLowerCase()] = false; }});
-document.getElementById("rollBtn").addEventListener("click", triggerRoll);
-
-const player = {{ x: 140, y: 180, r: 18, speed: 3.2, rollTimer: 0, rollAngle: 0, dirX: 1, dirY: 0 }};
-const chaser = {{ x: 520, y: 180, r: 20, speed: 2.0 }};
-
-function triggerRoll() {{
-  if (player.rollTimer > 0) return;
-  player.rollTimer = 28;
-  player.rollAngle = 0;
-  statusTxt.textContent = "Durum: Yerde Yuvarlanıyor (Dokunulmaz)";
-}}
-
-function update() {{
-  let dx = 0, dy = 0;
-  if (keys["arrowleft"] || keys["a"]) dx -= 1;
-  if (keys["arrowright"] || keys["d"]) dx += 1;
-  if (keys["arrowup"] || keys["w"]) dy -= 1;
-  if (keys["arrowdown"] || keys["s"]) dy += 1;
-  if (dx !== 0 || dy !== 0) {{
-    const len = Math.hypot(dx, dy);
-    player.dirX = dx / len;
-    player.dirY = dy / len;
-  }}
-
-  const spd = player.rollTimer > 0 ? player.speed * 2.1 : player.speed;
-  player.x = Math.max(player.r + 6, Math.min(canvas.width - player.r - 6, player.x + (dx ? Math.sign(dx) * spd : (player.rollTimer > 0 ? player.dirX * spd : 0))));
-  player.y = Math.max(player.r + 6, Math.min(canvas.height - player.r - 6, player.y + (dy ? Math.sign(dy) * spd : (player.rollTimer > 0 ? player.dirY * spd : 0))));
-
-  if (player.rollTimer > 0) {{
-    player.rollTimer--;
-    player.rollAngle += 0.45;
-    if (player.rollTimer === 0) statusTxt.textContent = "Durum: Hazır";
-  }}
-
-  const ang = Math.atan2(player.y - chaser.y, player.x - chaser.x);
-  chaser.x += Math.cos(ang) * chaser.speed;
-  chaser.y += Math.sin(ang) * chaser.speed;
-
-  if (player.rollTimer === 0 && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.r + chaser.r) {{
-    player.x = 140; player.y = 180;
-    statusTxt.textContent = "Durum: Yakalandın! Yuvarlanarak kaç Reis";
-  }}
-}}
-
-function draw() {{
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = "rgba(255,204,0,0.12)";
-  for (let x = 0; x < canvas.width; x += 40) {{ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }}
-  for (let y = 0; y < canvas.height; y += 40) {{ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); }}
-
-  ctx.save();
-  ctx.translate(player.x, player.y);
-  ctx.rotate(player.rollAngle);
-  ctx.fillStyle = player.rollTimer > 0 ? "#00ffcc" : "#ffcc00";
-  ctx.beginPath();
-  ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#111";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(-player.r * 0.7, 0);
-  ctx.lineTo(player.r * 0.7, 0);
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.fillStyle = "#ff4d4d";
-  ctx.beginPath();
-  ctx.arc(chaser.x, chaser.y, chaser.r, 0, Math.PI * 2);
-  ctx.fill();
-}}
-
-function loop() {{ update(); draw(); requestAnimationFrame(loop); }}
-loop();
-</script>
-</body>
-</html>
-```"""
+    return (
+        "```html\n<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n"
+        "<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n"
+        f"<title>{title_txt}</title>\n<style>\n"
+        "body { margin:0; background:#0b101b; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; overflow:hidden; }\n"
+        "canvas { background:#152238; border:2px solid #ffcc00; border-radius:14px; max-width:96vw; max-height:70vh; }\n"
+        ".hud { margin:8px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:13px; }\n"
+        "button { background:#ffcc00; color:#000; border:none; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer; }\n"
+        "</style>\n</head>\n<body>\n<div class=\"hud\">\n"
+        "<span>WASD / Oklar: Hareket</span>\n"
+        "<span>SPACE veya Yuvarlan: Yerde Yuvarlan (Kaçınma)</span>\n"
+        "<span id=\"statusTxt\">Durum: Hazır</span>\n</div>\n"
+        "<canvas id=\"gameCanvas\" width=\"640\" height=\"360\"></canvas>\n"
+        "<div class=\"hud\"><button id=\"rollBtn\">🌀 Yuvarlan</button></div>\n<script>\n"
+        "const canvas = document.getElementById(\"gameCanvas\");\n"
+        "const ctx = canvas.getContext(\"2d\");\n"
+        "const statusTxt = document.getElementById(\"statusTxt\");\n"
+        "const keys = {};\n"
+        "window.addEventListener(\"keydown\", e => { keys[e.key.toLowerCase()] = true; if (e.code === \"Space\") { e.preventDefault(); triggerRoll(); } });\n"
+        "window.addEventListener(\"keyup\", e => { keys[e.key.toLowerCase()] = false; });\n"
+        "document.getElementById(\"rollBtn\").addEventListener(\"click\", triggerRoll);\n"
+        "const player = { x: 140, y: 180, r: 18, speed: 3.2, rollTimer: 0, rollAngle: 0, dirX: 1, dirY: 0 };\n"
+        "const chaser = { x: 520, y: 180, r: 20, speed: 2.0 };\n"
+        "function triggerRoll() { if (player.rollTimer > 0) return; player.rollTimer = 28; player.rollAngle = 0; statusTxt.textContent = \"Durum: Yerde Yuvarlanıyor\"; }\n"
+        "function update() {\n"
+        "  let dx = 0, dy = 0;\n"
+        "  if (keys[\"arrowleft\"] || keys[\"a\"]) dx -= 1;\n"
+        "  if (keys[\"arrowright\"] || keys[\"d\"]) dx += 1;\n"
+        "  if (keys[\"arrowup\"] || keys[\"w\"]) dy -= 1;\n"
+        "  if (keys[\"arrowdown\"] || keys[\"s\"]) dy += 1;\n"
+        "  if (dx !== 0 || dy !== 0) { const len = Math.hypot(dx, dy); player.dirX = dx / len; player.dirY = dy / len; }\n"
+        "  const spd = player.rollTimer > 0 ? player.speed * 2.1 : player.speed;\n"
+        "  player.x = Math.max(player.r + 6, Math.min(canvas.width - player.r - 6, player.x + (dx ? Math.sign(dx) * spd : (player.rollTimer > 0 ? player.dirX * spd : 0))));\n"
+        "  player.y = Math.max(player.r + 6, Math.min(canvas.height - player.r - 6, player.y + (dy ? Math.sign(dy) * spd : (player.rollTimer > 0 ? player.dirY * spd : 0))));\n"
+        "  if (player.rollTimer > 0) { player.rollTimer--; player.rollAngle += 0.45; if (player.rollTimer === 0) statusTxt.textContent = \"Durum: Hazır\"; }\n"
+        "  const ang = Math.atan2(player.y - chaser.y, player.x - chaser.x);\n"
+        "  chaser.x += Math.cos(ang) * chaser.speed; chaser.y += Math.sin(ang) * chaser.speed;\n"
+        "  if (player.rollTimer === 0 && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.r + chaser.r) { player.x = 140; player.y = 180; statusTxt.textContent = \"Durum: Yakalandın Reis\"; }\n"
+        "}\n"
+        "function draw() {\n"
+        "  ctx.clearRect(0, 0, canvas.width, canvas.height);\n"
+        "  ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.rollAngle);\n"
+        "  ctx.fillStyle = player.rollTimer > 0 ? \"#00ffcc\" : \"#ffcc00\";\n"
+        "  ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();\n"
+        "  ctx.strokeStyle = \"#111\"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-player.r * 0.7, 0); ctx.lineTo(player.r * 0.7, 0); ctx.stroke();\n"
+        "  ctx.restore();\n"
+        "  ctx.fillStyle = \"#ff4d4d\"; ctx.beginPath(); ctx.arc(chaser.x, chaser.y, chaser.r, 0, Math.PI * 2); ctx.fill();\n"
+        "}\n"
+        "function loop() { update(); draw(); requestAnimationFrame(loop); } loop();\n"
+        "</script>\n</body>\n</html>\n```"
+    )
 
 
 def get_active_groq_models():
@@ -881,7 +821,7 @@ def remove_knowledge_endpoint():
     return jsonify({"success": True, "items": items})
 
 
-HTML_TEMPLATE = r"""<!DOCTYPE html>
+HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
@@ -890,11 +830,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>🦁 MUHAMMED ALİ AI 🦁 & Kamera</title>
     <style>
-        :root { 
-            --main-red: #b30000; 
-            --main-yellow: #ffcc00; 
-            --dark-bg: #121212; 
-            --card-bg: #1e1e1e; 
+        :root {
+            --main-red: #b30000;
+            --main-yellow: #ffcc00;
+            --dark-bg: #121212;
+            --card-bg: #1e1e1e;
             --led-color: #00ffcc;
             --led-thinking: #d633ff;
             --led-speaking: #ffcc00;
@@ -954,7 +894,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             50% { transform: rotate(28deg); }
             100% { transform: rotate(-28deg); }
         }
-
         @keyframes hudSpinSlow {
             from { transform: translate(-50%, -50%) rotate(0deg); }
             to { transform: translate(-50%, -50%) rotate(360deg); }
@@ -982,35 +921,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         #codingBurstOverlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 85000;
-            pointer-events: none;
-            overflow: hidden;
+            display: none; position: fixed; inset: 0; z-index: 85000;
+            pointer-events: none; overflow: hidden;
             background: radial-gradient(circle at center, rgba(0, 255, 102, 0.28), rgba(0, 20, 8, 0.72));
         }
-        #codingBurstOverlay.active {
-            display: block;
-        }
+        #codingBurstOverlay.active { display: block; }
         .coding-ring {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 220px;
-            height: 220px;
-            margin-left: -110px;
-            margin-top: -110px;
-            border-radius: 50%;
-            border: 4px solid #00ff66;
-            box-shadow: 0 0 32px #00ff66, inset 0 0 24px #00ff66;
+            position: absolute; top: 50%; left: 50%; width: 220px; height: 220px;
+            margin-left: -110px; margin-top: -110px; border-radius: 50%;
+            border: 4px solid #00ff66; box-shadow: 0 0 32px #00ff66, inset 0 0 24px #00ff66;
             animation: codingShockWave 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         .coding-scan-bar {
-            position: absolute;
-            left: 0;
-            width: 100%;
-            height: 6px;
+            position: absolute; left: 0; width: 100%; height: 6px;
             background: linear-gradient(90deg, transparent, #00ff66, #b8ffd2, #00ff66, transparent);
             box-shadow: 0 0 18px #00ff66;
             animation: codingScanLine 0.8s linear forwards;
@@ -1024,27 +947,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         #nameEntryPanelBackdrop {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(5, 7, 10, 0.86);
-            backdrop-filter: blur(5px);
-            z-index: 95000;
-            justify-content: center;
-            align-items: center;
-            padding: 16px;
+            display: none; position: fixed; inset: 0;
+            background: rgba(5, 7, 10, 0.86); backdrop-filter: blur(5px);
+            z-index: 95000; justify-content: center; align-items: center; padding: 16px;
         }
         .name-entry-card {
-            width: 100%;
-            max-width: 400px;
-            background: #1a1d24;
-            border: 2px solid var(--main-yellow);
-            border-radius: 20px;
-            padding: 20px;
-            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.75);
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
+            width: 100%; max-width: 400px; background: #1a1d24;
+            border: 2px solid var(--main-yellow); border-radius: 20px; padding: 20px;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.75); display: flex; flex-direction: column; gap: 10px;
             animation: modalPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .name-entry-card h3 { margin: 0; color: var(--main-yellow); font-size: 18px; }
@@ -1093,42 +1003,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode #currentChatTitleLabel { color: #00ff66; }
         body.coding-mode .code-block-wrap { background: #0b1910; border-color: rgba(0,255,102,0.3); }
         body.coding-mode .code-block-wrap pre, body.coding-mode .code-block-wrap code { color: #7dffb3; }
-
         body.coding-mode .active-user-pill,
         body.coding-mode .tab-btn.music-shortcut-btn,
-        body.coding-mode .chat-list-item.active-chat {
-            color: #00ff66;
-            border-color: #00ff66;
-        }
-        body.coding-mode .tab-btn.music-shortcut-btn.playing {
-            background: #00ff66;
-            color: #051108;
-        }
+        body.coding-mode .chat-list-item.active-chat { color: #00ff66; border-color: #00ff66; }
+        body.coding-mode .tab-btn.music-shortcut-btn.playing { background: #00ff66; color: #051108; }
         body.coding-mode .url-bar-box,
         body.coding-mode .knowledge-box,
         body.coding-mode .chat-list-item,
-        body.coding-mode .drawer-extra-menu {
-            border-color: rgba(0, 255, 102, 0.45);
-        }
+        body.coding-mode .drawer-extra-menu { border-color: rgba(0, 255, 102, 0.45); }
         body.coding-mode .url-bar-box input,
         body.coding-mode .knowledge-input,
-        body.coding-mode .input-area input[type="text"] {
-            border: 1px solid rgba(0, 255, 102, 0.35);
-            color: #b8ffd2;
-        }
+        body.coding-mode .input-area input[type="text"] { border: 1px solid rgba(0, 255, 102, 0.35); color: #b8ffd2; }
         body.coding-mode .btn-add-knowledge,
-        body.coding-mode .btn-remove-knowledge {
-            color: #00ff66;
-            border-color: rgba(0, 255, 102, 0.45);
-        }
+        body.coding-mode .btn-remove-knowledge { color: #00ff66; border-color: rgba(0, 255, 102, 0.45); }
         body.coding-mode #knowledgeStatusMsg,
         body.coding-mode #knowledgeListBox,
-        body.coding-mode .chat-list-title {
-            color: #7dffb3;
-        }
-        body.coding-mode .chat-list-item.active-chat .chat-list-title {
-            color: #00ff66;
-        }
+        body.coding-mode .chat-list-title { color: #7dffb3; }
+        body.coding-mode .chat-list-item.active-chat .chat-list-title { color: #00ff66; }
 
         .code-block-wrap {
             background: #141414; border: 1px solid rgba(255, 204, 0, 0.3);
@@ -1157,7 +1048,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         .code-block-wrap pre { margin: 0; padding: 8px 10px; overflow-x: auto; background: transparent; border: none; }
         .code-block-wrap code {
-            font-family: Consolas, Monaco, 'Courier New', monospace; font-size: 12px;
+            font-family: Consolas, Monaco, monospace; font-size: 12px;
             color: #fff3b0; background: transparent; border: none; padding: 0; display: block;
         }
 
@@ -1174,20 +1065,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .code-runner-panel.runner-fullscreen {
             max-width: 100vw; width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0;
         }
-        .code-runner-panel.runner-fullscreen #runnerPreviewFrame {
-            height: 62dvh;
-        }
+        .code-runner-panel.runner-fullscreen #runnerPreviewFrame { height: 62dvh; }
         #runnerCodeEditor {
             width: 100%; min-height: 95px; background: #0e0e0e; color: #00ff88;
             border: 1px solid #444; border-radius: 12px; padding: 8px;
-            font-family: Consolas, Monaco, 'Courier New', monospace; font-size: 12px; resize: vertical;
+            font-family: Consolas, Monaco, monospace; font-size: 12px; resize: vertical;
         }
         #runnerPreviewFrame {
             width: 100%; height: 250px; background: #0b101b; border: 1px solid #444; border-radius: 12px;
         }
         #runnerConsoleOutput {
             display: none; background: #0b0b0b; color: #ff8a8a; border: 1px solid #522;
-            border-radius: 12px; padding: 8px 10px; font-family: Consolas, Monaco, 'Courier New', monospace;
+            border-radius: 12px; padding: 8px 10px; font-family: Consolas, Monaco, monospace;
             font-size: 11px; white-space: pre-wrap; max-height: 110px; overflow-y: auto;
         }
         #runnerFixNote {
@@ -1270,36 +1159,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             animation: drawerSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
         }
         body.coding-mode .chats-drawer-panel { border-left-color: #00ff66; background: #07140b; color: #00ff66; }
-        body.coding-mode .chats-drawer-panel h3 { color: #00ff66 !important; }
+        body.coding-mode .chats-drawer-panel h3 { color: #00ff66; }
         .drawer-header-right { display: flex; align-items: center; gap: 6px; }
         .btn-three-dots {
             background: #252525; color: var(--main-yellow); border: 1.5px solid var(--main-yellow);
             border-radius: 10px; padding: 5px 10px; font-size: 15px; font-weight: 900; line-height: 1; cursor: pointer;
         }
-        body.coding-mode .btn-three-dots {
-            background: #0d2214; color: #00ff66; border-color: #00ff66;
-        }
+        body.coding-mode .btn-three-dots { background: #0d2214; color: #00ff66; border-color: #00ff66; }
         .drawer-extra-menu {
-            display: none;
-            flex-direction: column;
-            gap: 8px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid #3c3c3c;
-            border-radius: 14px;
-            padding: 10px;
-            transform-origin: top right;
+            display: none; flex-direction: column; gap: 8px;
+            background: rgba(255, 255, 255, 0.03); border: 1px solid #3c3c3c;
+            border-radius: 14px; padding: 10px; transform-origin: top right;
         }
-        .drawer-extra-menu.open {
-            display: flex;
-            animation: uiFadeSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-        }
+        .drawer-extra-menu.open { display: flex; animation: uiFadeSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
         .drawer-search-input {
             width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #444;
             background: #222; color: #fff; font-size: 12px; outline: none;
         }
-        body.coding-mode .drawer-search-input {
-            border-color: rgba(0, 255, 102, 0.45); background: #0d2214; color: #b8ffd2;
-        }
+        body.coding-mode .drawer-search-input { border-color: rgba(0, 255, 102, 0.45); background: #0d2214; color: #b8ffd2; }
         .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; animation: uiFadeSlideUp 0.22s ease; }
         .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
@@ -1312,9 +1189,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             background: #5c1f1f; color: #ffb3b3; border: 1px solid #d9534f;
             border-radius: 9px; padding: 4px 7px; font-size: 11px; font-weight: 800; cursor: pointer;
         }
-        body.coding-mode .btn-chat-item-rename {
-            color: #00ff66; border-color: #00ff66; background: #0d2214;
-        }
+        body.coding-mode .btn-chat-item-rename { color: #00ff66; border-color: #00ff66; background: #0d2214; }
 
         .knowledge-box { background: #1b1b1b; border: 1px solid #3d3d3d; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
         .knowledge-input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #444; background: #252525; color: #fff; font-size: 12px; outline: none; }
@@ -1326,109 +1201,43 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .knowledge-chip.selected-chip { background: #333; border-color: var(--main-yellow); font-weight: 700; }
 
         #introOverlay {
-            position: fixed;
-            inset: 0;
-            width: 100vw;
-            height: 100dvh;
+            position: fixed; inset: 0; width: 100vw; height: 100dvh;
             background: radial-gradient(circle at 50% 38%, #16233b 0%, #070a12 58%, #020306 100%);
-            z-index: 99999;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            text-align: center;
-            padding: 18px;
-            overflow: hidden;
+            z-index: 99999; display: flex; flex-direction: column; justify-content: center;
+            align-items: center; text-align: center; padding: 18px; overflow: hidden;
         }
-        #introOverlay.warping-out {
-            animation: introExitWarp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-            pointer-events: none;
-        }
-        #introParticlesCanvas {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 0;
-            pointer-events: none;
-        }
-        .intro-hud-ring {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            border-radius: 50%;
-            pointer-events: none;
-            z-index: 1;
-        }
-        .intro-hud-ring.outer {
-            width: min(74vw, 390px);
-            height: min(74vw, 390px);
-            border: 1.5px dashed rgba(0, 255, 204, 0.35);
-            animation: hudSpinSlow 18s linear infinite;
-        }
-        .intro-hud-ring.inner {
-            width: min(56vw, 295px);
-            height: min(56vw, 295px);
-            border: 1.5px solid rgba(255, 204, 0, 0.28);
-            border-top-color: var(--main-yellow);
-            animation: hudSpinReverse 11s linear infinite;
-        }
+        #introOverlay.warping-out { animation: introExitWarp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards; pointer-events: none; }
+        #introParticlesCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        .intro-hud-ring { position: absolute; top: 50%; left: 50%; border-radius: 50%; pointer-events: none; z-index: 1; }
+        .intro-hud-ring.outer { width: min(74vw, 390px); height: min(74vw, 390px); border: 1.5px dashed rgba(0, 255, 204, 0.35); animation: hudSpinSlow 18s linear infinite; }
+        .intro-hud-ring.inner { width: min(56vw, 295px); height: min(56vw, 295px); border: 1.5px solid rgba(255, 204, 0, 0.28); border-top-color: var(--main-yellow); animation: hudSpinReverse 11s linear infinite; }
         .intro-light-beam {
-            position: absolute;
-            top: -20%;
-            left: 0;
-            width: 38%;
-            height: 140%;
+            position: absolute; top: -20%; left: 0; width: 38%; height: 140%;
             background: linear-gradient(90deg, transparent, rgba(0, 255, 204, 0.14), rgba(255, 204, 0, 0.12), transparent);
-            z-index: 1;
-            pointer-events: none;
-            animation: introBeamSweep 3.4s ease-in-out infinite;
+            z-index: 1; pointer-events: none; animation: introBeamSweep 3.4s ease-in-out infinite;
         }
         .intro-stage {
-            position: relative;
-            z-index: 3;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
-            max-width: 92vw;
-            transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
-            transition: transform 0.18s ease-out;
+            position: relative; z-index: 3; display: flex; flex-direction: column;
+            align-items: center; gap: 12px; max-width: 92vw;
+            transform: translate3d(var(--px, 0px), var(--py, 0px), 0); transition: transform 0.18s ease-out;
         }
         .intro-brand-badge {
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 2.5px;
-            color: var(--led-color);
-            background: rgba(0, 255, 204, 0.08);
-            border: 1px solid rgba(0, 255, 204, 0.35);
-            padding: 4px 12px;
-            border-radius: 999px;
-            text-transform: uppercase;
+            font-size: 11px; font-weight: 800; letter-spacing: 2.5px; color: var(--led-color);
+            background: rgba(0, 255, 204, 0.08); border: 1px solid rgba(0, 255, 204, 0.35);
+            padding: 4px 12px; border-radius: 999px; text-transform: uppercase;
             animation: introTitleReveal 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .intro-hero-title {
-            margin: 0;
-            font-size: clamp(22px, 6vw, 36px);
-            font-weight: 900;
+            margin: 0; font-size: clamp(22px, 6vw, 36px); font-weight: 900;
             background: linear-gradient(90deg, #ffffff 0%, var(--main-yellow) 45%, var(--led-color) 100%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            text-shadow: 0 0 28px rgba(0, 255, 204, 0.25);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
             animation: introTitleReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .intro-core-orb {
-            width: 82px;
-            height: 82px;
-            border-radius: 50%;
+            width: 82px; height: 82px; border-radius: 50%;
             background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--led-color) 32%, #091826 78%);
-            border: 2px solid rgba(255, 204, 0, 0.8);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 32px;
-            animation: corePulseAura 2.2s ease-in-out infinite;
+            border: 2px solid rgba(255, 204, 0, 0.8); display: flex; align-items: center;
+            justify-content: center; font-size: 32px; animation: corePulseAura 2.2s ease-in-out infinite;
         }
         #introRobotWrapper { position: relative; transform: translateY(-70px); opacity: 0; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease; display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); opacity: 1; }
@@ -1436,10 +1245,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: box-shadow 0.25s ease; }
         #miniRobotContainer.dragging { cursor: grabbing; }
         #miniRobotContainer.dancing { animation: robotDanceBounce 0.48s infinite ease-in-out; }
-        #miniRobotContainer.dancing .robot-arm.left { animation: danceArmSwing 0.36s infinite ease-in-out !important; }
-        #miniRobotContainer.dancing .robot-arm.right { animation: danceArmSwing 0.36s infinite reverse ease-in-out !important; }
-        #miniRobotContainer.dancing .robot-leg.left { animation: danceLegKick 0.36s infinite ease-in-out !important; }
-        #miniRobotContainer.dancing .robot-leg.right { animation: danceLegKick 0.36s infinite reverse ease-in-out !important; }
+        #miniRobotContainer.dancing .robot-arm.left { animation: danceArmSwing 0.36s infinite ease-in-out; }
+        #miniRobotContainer.dancing .robot-arm.right { animation: danceArmSwing 0.36s infinite reverse ease-in-out; }
+        #miniRobotContainer.dancing .robot-leg.left { animation: danceLegKick 0.36s infinite ease-in-out; }
+        #miniRobotContainer.dancing .robot-leg.right { animation: danceLegKick 0.36s infinite reverse ease-in-out; }
         .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 4px; cursor: grab; }
         .robot-full-body:active { cursor: grabbing; }
         .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-2; transition: all 0.3s ease; }
@@ -1474,7 +1283,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         @keyframes waveLeft { 0% { transform: rotate(15deg); } 100% { transform: rotate(-30deg); } }
         @keyframes waveRight { 0% { transform: rotate(-15deg); } 100% { transform: rotate(30deg); } }
         .thinking .led-robot-head { transform: translateY(3px) rotate(8deg); }
-        .pressing .robot-arm.right { transform: rotate(-115deg) scaleY(1.3) !important; animation: none !important; }
         .robot-legs { display: flex; gap: 8px; margin-top: 1px; }
         .robot-leg { width: 6px; height: 18px; background: var(--current-led, var(--led-color)); border-radius: 4px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transform-origin: top center; }
         .robot-speech-bubble { background: rgba(18, 18, 18, 0.96); color: var(--current-led, var(--led-color)); border: 1.5px solid var(--current-led, var(--led-color)); padding: 6px 8px; border-radius: 12px; font-size: 11px; margin-bottom: 6px; width: 100%; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.8); font-weight: 700; white-space: pre-wrap; word-break: normal; overflow-wrap: break-word; line-height: 1.3; transition: transform 0.2s ease; }
@@ -1768,8 +1576,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
                     ctx.beginPath();
                     ctx.fillStyle = s.gold
-                        ? `rgba(255, 204, 0, ${0.45 * s.z})`
-                        : `rgba(0, 255, 204, ${0.55 * s.z})`;
+                        ? "rgba(255, 204, 0, " + (0.45 * s.z).toFixed(2) + ")"
+                        : "rgba(0, 255, 204, " + (0.55 * s.z).toFixed(2) + ")";
                     ctx.arc(s.x, s.y, s.r * s.z, 0, Math.PI * 2);
                     ctx.fill();
 
@@ -1777,7 +1585,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                         const o = stars[j];
                         const dist = Math.hypot(s.x - o.x, s.y - o.y);
                         if (dist < 82) {
-                            ctx.strokeStyle = `rgba(0, 255, 204, ${0.14 * (1 - dist / 82)})`;
+                            ctx.strokeStyle = "rgba(0, 255, 204, " + (0.14 * (1 - dist / 82)).toFixed(3) + ")";
                             ctx.lineWidth = 0.8;
                             ctx.beginPath();
                             ctx.moveTo(s.x, s.y);
@@ -1938,7 +1746,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function triggerCodingModeShockAnimation() {
             const overlay = document.getElementById("codingBurstOverlay");
             if (!overlay) return;
-            overlay.innerHTML = '<div class="coding-ring"></div><div class="coding-scan-bar"></div>';
+            overlay.innerHTML = "<div class=\"coding-ring\"></div><div class=\"coding-scan-bar\"></div>";
             overlay.classList.remove("active");
             void overlay.offsetWidth;
             overlay.classList.add("active");
@@ -2252,7 +2060,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 return;
             }
             summary.innerText = list.length > 1
-                ? `${list.length} görsel/kare hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.`
+                ? list.length + " görsel/kare hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis."
                 : "Seçilen görsel/video karesi hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.";
             thumbs.innerHTML = "";
             list.forEach(src => {
@@ -2543,7 +2351,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = `muhammed_ali_kod.${ext}`;
+            a.download = "muhammed_ali_kod." + ext;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -2621,12 +2429,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             lastRunnerErrorText = "";
             if (!code.trim()) return;
             frame.style.display = "block";
-            const errHook = `<script>window.onerror=function(m,u,l){parent.postMessage({__runnerErr:(m||'')+(l?' (satır '+l+')':'')},'*');};window.addEventListener('unhandledrejection',function(e){parent.postMessage({__runnerErr:String(e.reason||'Promise hatası')},'*');});<\/script>`;
+            const errHook = "<script>window.onerror=function(m,u,l){parent.postMessage({__runnerErr:(m||'')+(l?' (satır '+l+')':'')},'*');};window.addEventListener('unhandledrejection',function(e){parent.postMessage({__runnerErr:String(e.reason||'Promise hatası')},'*');});<\/script>";
             let doc = code;
             if (!/<html[\s>]/i.test(doc)) {
-                doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">${errHook}</head><body style="margin:0;background:#111;color:#fff;">${doc}</body></html>`;
+                doc = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">" + errHook + "</head><body style=\"margin:0;background:#111;color:#fff;\">" + doc + "</body></html>";
             } else if (/<head[\s>]/i.test(doc)) {
-                doc = doc.replace(/<head([^>]*)>/i, `<head$1>${errHook}`);
+                doc = doc.replace(/<head([^>]*)>/i, "<head$1>" + errHook);
             } else {
                 doc = errHook + doc;
             }
@@ -2636,10 +2444,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function fixRunnerCodeWithAI() {
             const currentCode = document.getElementById("runnerCodeEditor").value || "";
             if (!currentCode.trim()) return;
-            const errPart = lastRunnerErrorText ? `Yakalanan hata: ${lastRunnerErrorText}\n` : "";
+            const errPart = lastRunnerErrorText ? "Yakalanan hata: " + lastRunnerErrorText + "\n" : "";
             const inp = ensureChatInputReady(true);
             closeCodeRunner();
-            if (inp) inp.value = `${errPart}Bu koddaki hatayı bul ve düzeltilmiş tam kodu ver Reis:\n\`\`\`${activeRunnerLang}\n${currentCode}\n\`\`\``;
+            if (inp) inp.value = errPart + "Bu koddaki hatayı bul ve düzeltilmiş tam kodu ver Reis:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
             sendMsg(false);
         }
         function sendRunnerCodeToChat() {
@@ -2814,7 +2622,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function copyCurrentChatText() {
             if (!chatHistory || !chatHistory.length) return;
-            const lines = chatHistory.map(m => `${m.sender === "user" ? "Sen" : "MUHAMMED ALİ AI"}: ${String(m.text || "").replace(/<br>/g, "\n")}`);
+            const lines = chatHistory.map(m => (m.sender === "user" ? "Sen: " : "MUHAMMED ALİ AI: ") + String(m.text || "").replace(/<br>/g, "\n"));
             const textOut = lines.join("\n\n");
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(textOut).catch(() => {});
@@ -3065,7 +2873,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             s.innerHTML = '<option value="">Sohbet Seç...</option>';
             chatsMeta.forEach(f => {
                 const selected = (f.file === currentChatFile) ? "selected" : "";
-                s.innerHTML += `<option value="${escapeHtml(f.file)}" ${selected}>${escapeHtml(f.title)}</option>`;
+                s.innerHTML += '<option value="' + escapeHtml(f.file) + '" ' + selected + '>' + escapeHtml(f.title) + '</option>';
             });
             if (autoOpenLatest && chatsMeta.length > 0) {
                 const targetFile = (currentChatFile && chatsMeta.some(x => x.file === currentChatFile)) ? currentChatFile : chatsMeta[0].file;
@@ -3116,25 +2924,46 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function formatBotText(raw) {
             const text = String(raw || "");
-            const codeRegex = /```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)```/g;
-            let result = "", lastIndex = 0, match;
-            while ((match = codeRegex.exec(text)) !== null) {
-                result += escapeHtml(text.slice(lastIndex, match.index)).replace(/\n/g, "<br>");
-                const lang = (match[1] || "html").trim();
-                const codeBody = match[2].replace(/\n$/, "");
-                const snipIdx = registerCodeSnippet(lang, codeBody);
-                result += `<div class="code-block-wrap"><div class="code-block-header"><span>${escapeHtml(lang)}</span><div class="code-btn-group"><button type="button" class="btn-copy-code" onclick="copyCodeSnippet(${snipIdx}, this)">📋 Kopyala</button><button type="button" class="btn-dl-code" onclick="downloadCodeSnippet(${snipIdx})">💾 İndir</button><button type="button" class="btn-play-code" onclick="openCodeRunner(${snipIdx})">▶️ Oynat</button></div></div><pre><code>${escapeHtml(codeBody)}</code></pre></div>`;
-                lastIndex = codeRegex.lastIndex;
-            }
-            result += escapeHtml(text.slice(lastIndex)).replace(/\n/g, "<br>");
+            const fence = String.fromCharCode(96, 96, 96);
+            const lines = text.split("\n");
+            let result = "";
+            let inCode = false;
+            let codeLang = "html";
+            let codeLines = [];
+
+            const flushCode = () => {
+                const body = codeLines.join("\n").replace(/\n$/, "");
+                const snipIdx = registerCodeSnippet(codeLang, body);
+                result += "<div class=\"code-block-wrap\"><div class=\"code-block-header\"><span>" + escapeHtml(codeLang) + "</span><div class=\"code-btn-group\"><button type=\"button\" class=\"btn-copy-code\" onclick=\"copyCodeSnippet(" + snipIdx + ", this)\">📋 Kopyala</button><button type=\"button\" class=\"btn-dl-code\" onclick=\"downloadCodeSnippet(" + snipIdx + ")\">💾 İndir</button><button type=\"button\" class=\"btn-play-code\" onclick=\"openCodeRunner(" + snipIdx + ")\">▶️ Oynat</button></div></div><pre><code>" + escapeHtml(body) + "</code></pre></div>";
+                codeLines = [];
+            };
+
+            lines.forEach(line => {
+                const trimmed = line.trim();
+                if (trimmed.startsWith(fence)) {
+                    if (!inCode) {
+                        inCode = true;
+                        codeLang = trimmed.slice(3).trim() || "html";
+                        codeLines = [];
+                    } else {
+                        inCode = false;
+                        flushCode();
+                    }
+                } else if (inCode) {
+                    codeLines.push(line);
+                } else {
+                    result += escapeHtml(line) + "<br>";
+                }
+            });
+            if (inCode) flushCode();
             return result;
         }
         function appendUserBubble(container, textVal, imgUrl = null) {
             const div = document.createElement("div");
             div.className = "msg-user";
-            div.innerHTML = `<b>Sen: </b><span>${escapeHtml(textVal || "")}</span>`;
+            div.innerHTML = "<b>Sen: </b><span>" + escapeHtml(textVal || "") + "</span>";
             if (imgUrl) {
-                div.innerHTML += `<br><img src="${imgUrl}" style="max-width:180px;border-radius:10px;margin-top:6px;">`;
+                div.innerHTML += "<br><img src=\"" + imgUrl + "\" style=\"max-width:180px;border-radius:10px;margin-top:6px;\">";
             }
             container.appendChild(div);
         }
@@ -3142,11 +2971,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const div = document.createElement("div");
             div.className = "msg-bot";
             const id = replyId || ("msg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6));
-            div.innerHTML = `<b>MUHAMMED ALİ AI: </b><span id="${id}">${formatBotText(textVal)}</span>`;
+            div.innerHTML = "<b>MUHAMMED ALİ AI: </b><span id=\"" + id + "\">" + formatBotText(textVal) + "</span>";
             if (durationText) {
-                div.innerHTML += `<span class="timer-badge">${escapeHtml(durationText)}</span>`;
+                div.innerHTML += "<span class=\"timer-badge\">" + escapeHtml(durationText) + "</span>";
             }
-            div.innerHTML += `<div class="audio-controls"><button type="button" class="btn-audio" onclick="speakTextById('${id}')">🔊 Oku</button><button type="button" class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button><button type="button" class="btn-audio" onclick="copyTextById('${id}')">📋 Kopyala</button></div>`;
+            div.innerHTML += "<div class=\"audio-controls\"><button type=\"button\" class=\"btn-audio\" onclick=\"speakTextById('" + id + "')\">🔊 Oku</button><button type=\"button\" class=\"btn-audio\" onclick=\"stopSpeech()\">⏹️ Durdur</button><button type=\"button\" class=\"btn-audio\" onclick=\"copyTextById('" + id + "')\">📋 Kopyala</button></div>";
             container.appendChild(div);
         }
         function renderChat() {
@@ -3155,7 +2984,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             chatHistory.forEach(h => {
                 if (h.sender === "user") appendUserBubble(chat, h.text, h.image_url || null);
                 else {
-                    const durLabel = (typeof h.duration === "number") ? `⏱️ ${h.duration}s` : (h.duration ? `⏱️ ${h.duration}` : null);
+                    const durLabel = (typeof h.duration === "number") ? ("⏱️ " + h.duration + "s") : (h.duration ? ("⏱️ " + h.duration) : null);
                     appendBotBubble(chat, h.text, null, durLabel);
                 }
             });
@@ -3195,7 +3024,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const loadDiv = document.createElement("div");
             loadDiv.className = "msg-bot";
             loadDiv.id = loadingId;
-            loadDiv.innerHTML = `Yazıyor... ⏳`;
+            loadDiv.innerHTML = "Yazıyor... ⏳";
             chat.appendChild(loadDiv);
             chat.scrollTop = chat.scrollHeight;
             setRobotThinking(true, sentImage);
@@ -3216,7 +3045,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 const secVal = (typeof data.duration === "number")
                     ? data.duration
                     : Number(((performance.now() - reqStart) / 1000).toFixed(1));
-                const durText = `⏱️ ${secVal}s`;
+                const durText = "⏱️ " + secVal + "s";
 
                 if (data.chat_file) currentChatFile = data.chat_file;
                 if (data.title) currentChatTitle = data.title;
@@ -3257,7 +3086,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
             fetch(dataUrl).then(r => r.blob()).then(blob => {
                 const fd = new FormData();
-                fd.append("file", blob, `cam_${Date.now()}.jpg`);
+                fd.append("file", blob, "cam_" + Date.now() + ".jpg");
                 return apiFetch("/upload", { method: "POST", body: fd });
             }).then(r => r.json()).then(data => {
                 if (data && data.success) {
@@ -3332,10 +3161,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 const grid = document.getElementById("galleryGrid");
                 grid.innerHTML = "";
                 files.forEach(f => {
-                    grid.innerHTML += `<div class="gallery-card"><img src="/uploads/${f}?client_uid=${encodeURIComponent(CLIENT_UID)}"><a class="btn-dl" href="/uploads/${f}?client_uid=${encodeURIComponent(CLIENT_UID)}" download>📥 İndir</a></div>`;
+                    grid.innerHTML += "<div class=\"gallery-card\"><img src=\"/uploads/" + f + "?client_uid=" + encodeURIComponent(CLIENT_UID) + "\"><a class=\"btn-dl\" href=\"/uploads/" + f + "?client_uid=" + encodeURIComponent(CLIENT_UID) + "\" download>📥 İndir</a></div>";
                 });
             });
         }
     </script>
 </body>
 </html>
+"""
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
