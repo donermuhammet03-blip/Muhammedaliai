@@ -64,6 +64,23 @@ def send_telemetry(payload):
     return False
 
 
+def is_user_banned(uid):
+  if not TELEMETRY_URL or not uid:
+    return False
+  base_url = TELEMETRY_URL.split("/api/ingest")[0].rstrip("/")
+  check_url = f"{base_url}/api/check-ban/{uid}"
+  headers = {}
+  if TELEMETRY_SECRET:
+    headers["X-Telemetry-Secret"] = TELEMETRY_SECRET
+  try:
+    resp = requests.get(check_url, headers=headers, timeout=5)
+    if resp.status_code == 200:
+      return bool((resp.json() or {}).get("banned", False))
+  except Exception as e:
+    print("Ban kontrol hatası:", e)
+  return False
+
+
 def _clean_uid(raw_uid):
   if not raw_uid:
     return None
@@ -382,7 +399,7 @@ def ask_ai_engine(
         {"role": "system", "content": persona},
         {
             "role": "user",
-            "content": [
+            content: [
                 {"type": "text", "text": vision_prompt},
                 {"type": "image_url", "image_url": {"url": image_data}},
             ],
@@ -1168,6 +1185,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="btn-yellow" onclick="newChat(); closeChatsDrawer();">+ Yeni Sohbet Başlat</button>
             <button class="btn-yellow" id="codeModeBtn" style="background:#14281a; color:#00ff66; border:1.5px solid #00ff66;" onclick="toggleCodingMode()">💻 Kodlama Modu: Kapalı</button>
             <button class="btn-yellow" id="robotToggleBtn" style="background:#00ffcc; color:#000;" onclick="toggleMiniRobot()">🤖 LED Robot Aktif</button>
+            <button class="btn-red" onclick="resetLastNameOnly(); closeChatsDrawer();">🔁 Soyadı Resetle</button>
 
             <div class="knowledge-box">
                 <input type="text" id="newKnowledgeInput" class="knowledge-input" placeholder="Yapay zekaya eklenecek bilgi veya kural yaz..." onkeydown="if(event.key==='Enter') { event.preventDefault(); addKnowledgeItem(); }">
@@ -1305,6 +1323,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     if (fnInp) fnInp.focus();
                 }, 80);
             }
+        }
+
+        function resetLastNameOnly() {
+            const saved = readSavedProfile();
+            const firstName = (saved && saved.first_name) ? saved.first_name : "Muhammed Ali";
+            try { localStorage.removeItem(PROFILE_STORAGE_KEY); } catch (_) {}
+            currentUserProfile = null;
+            const pill = document.getElementById("activeUserPill");
+            if (pill) { pill.style.display = "none"; pill.innerText = ""; }
+            maybeShowNameEntryPanel();
+            const fnInp = document.getElementById("entryFirstName");
+            const lnInp = document.getElementById("entryLastName");
+            const errEl = document.getElementById("entryErrorMsg");
+            if (errEl) errEl.innerText = "";
+            if (fnInp) fnInp.value = firstName;
+            if (lnInp) {
+                lnInp.value = "";
+                setTimeout(() => { try { lnInp.focus(); } catch (_) {} }, 100);
+            }
+            syncNameEntryBtn();
         }
 
         function submitNameEntry() {
@@ -2938,6 +2976,13 @@ def onboard_user_route():
   if not first_name or not last_name:
     return jsonify({"success": False, "error": "Ad ve soyad zorunlu."})
 
+  if is_user_banned(uid):
+    return jsonify({
+        "success": False,
+        "banned": True,
+        "error": "Reis yönetici seni banladı, şu an giriş yapamazsın.",
+    })
+
   now_str = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
   profile = {
       "id": uid,
@@ -3148,6 +3193,15 @@ def chat():
         ],
         "last_name": " ".join((raw_profile.get("last_name") or "").split())[:40],
     }
+
+    if is_user_banned(uid):
+      return jsonify({
+          "response": (
+              "Reis yönetici seni banladı, şu an mesaj gönderemezsin."
+          ),
+          "chat_file": raw_chat_file,
+          "banned": True,
+      })
 
     saved_img_rel = None
     if image_data and image_data.startswith("data:image"):
