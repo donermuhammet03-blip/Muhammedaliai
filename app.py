@@ -893,31 +893,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             50% { transform: rotate(28deg); }
             100% { transform: rotate(-28deg); }
         }
-        @keyframes hudSpinSlow {
-            from { transform: translate(-50%, -50%) rotate(0deg); }
-            to { transform: translate(-50%, -50%) rotate(360deg); }
-        }
-        @keyframes hudSpinReverse {
-            from { transform: translate(-50%, -50%) rotate(360deg); }
-            to { transform: translate(-50%, -50%) rotate(0deg); }
-        }
-        @keyframes corePulseAura {
-            0%, 100% { transform: scale(1); box-shadow: 0 0 28px rgba(0, 255, 204, 0.55), inset 0 0 18px rgba(255, 204, 0, 0.35); }
-            50% { transform: scale(1.08); box-shadow: 0 0 48px rgba(255, 204, 0, 0.78), inset 0 0 26px rgba(0, 255, 204, 0.55); }
-        }
-        @keyframes introTitleReveal {
-            0% { opacity: 0; letter-spacing: 10px; filter: blur(8px); transform: translateY(12px) scale(0.92); }
-            100% { opacity: 1; letter-spacing: 2px; filter: blur(0); transform: translateY(0) scale(1); }
-        }
-        @keyframes introBeamSweep {
-            0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
-            45% { opacity: 0.45; }
-            100% { transform: translateX(240%) skewX(-18deg); opacity: 0; }
-        }
-        @keyframes introExitWarp {
-            0% { opacity: 1; transform: scale(1); filter: brightness(1); }
-            100% { opacity: 0; transform: scale(1.14); filter: brightness(1.8); }
-        }
 
         #codingBurstOverlay {
             display: none; position: fixed; inset: 0; z-index: 85000;
@@ -980,7 +955,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         }
         body.coding-mode { background-color: #051108; }
         body.coding-mode #matrixRainCanvas { display: block; }
-        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#introOverlay):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal):not(#nameEntryPanelBackdrop):not(#codingBurstOverlay) { position: relative; z-index: 1; }
+        body.coding-mode > *:not(#matrixRainCanvas):not(#chatsDrawerModal):not(#robotModal):not(#miniRobotContainer):not(#codeRunnerModal):not(#nameEntryPanelBackdrop):not(#codingBurstOverlay) { position: relative; z-index: 1; }
         body.coding-mode .header { color: #00ff66; text-shadow: 0 0 10px rgba(0, 255, 102, 0.5); }
         body.coding-mode .tab-btn { border-color: #00ff66; color: #b8ffd2; }
         body.coding-mode .tab-btn.active { background: #00ff66; color: #051108; box-shadow: 0 0 12px rgba(0, 255, 102, 0.5); }
@@ -1199,51 +1174,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .knowledge-chip { background: #242424; border: 1px solid #3c3c3c; border-radius: 8px; padding: 5px 8px; text-align: left; word-break: break-word; cursor: pointer; }
         .knowledge-chip.selected-chip { background: #333; border-color: var(--main-yellow); font-weight: 700; }
 
-        #introOverlay {
-            position: fixed; inset: 0; width: 100vw; height: 100dvh;
-            background: radial-gradient(circle at 50% 38%, #16233b 0%, #070a12 58%, #020306 100%);
-            z-index: 99999; display: flex; flex-direction: column; justify-content: center;
-            align-items: center; text-align: center; padding: 18px; overflow: hidden;
-        }
-        #introOverlay.warping-out { animation: introExitWarp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards; pointer-events: none; }
-        #introParticlesCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-        .intro-hud-ring { position: absolute; top: 50%; left: 50%; border-radius: 50%; pointer-events: none; z-index: 1; }
-        .intro-hud-ring.outer { width: min(74vw, 390px); height: min(74vw, 390px); border: 1.5px dashed rgba(0, 255, 204, 0.35); animation: hudSpinSlow 18s linear infinite; }
-        .intro-hud-ring.inner { width: min(56vw, 295px); height: min(56vw, 295px); border: 1.5px solid rgba(255, 204, 0, 0.28); border-top-color: var(--main-yellow); animation: hudSpinReverse 11s linear infinite; }
-        .intro-light-beam {
-            position: absolute; top: -20%; left: 0; width: 38%; height: 140%;
-            background: linear-gradient(90deg, transparent, rgba(0, 255, 204, 0.14), rgba(255, 204, 0, 0.12), transparent);
-            z-index: 1; pointer-events: none; animation: introBeamSweep 3.4s ease-in-out infinite;
-        }
-        .intro-stage {
-            position: relative; z-index: 10; display: flex; flex-direction: column;
-            align-items: center; gap: 12px; max-width: 92vw;
-            transform: translate3d(var(--px, 0px), var(--py, 0px), 0); transition: transform 0.18s ease-out;
-        }
-        .intro-brand-badge {
-            font-size: 11px; font-weight: 800; letter-spacing: 2.5px; color: var(--led-color);
-            background: rgba(0, 255, 204, 0.08); border: 1px solid rgba(0, 255, 204, 0.35);
-            padding: 4px 12px; border-radius: 999px; text-transform: uppercase;
-            animation: introTitleReveal 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-        }
-        .intro-hero-title {
-            margin: 0; font-size: clamp(22px, 6vw, 36px); font-weight: 900;
-            background: linear-gradient(90deg, #ffffff 0%, var(--main-yellow) 45%, var(--led-color) 100%);
-            -webkit-background-clip: text; background-clip: text; color: transparent;
-            animation: introTitleReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
-        }
-        .intro-core-orb {
-            position: relative; z-index: 20; width: 82px; height: 82px; border-radius: 50%;
-            background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--led-color) 32%, #091826 78%);
-            border: 2px solid rgba(255, 204, 0, 0.8); display: flex; align-items: center;
-            justify-content: center; font-size: 32px; cursor: pointer;
-            animation: corePulseAura 2.2s ease-in-out infinite;
-            transition: transform 0.18s ease;
-        }
-        .intro-core-orb:hover { transform: scale(1.1); }
-        #introRobotWrapper { position: relative; transform: translateY(-70px); opacity: 0; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease; display: flex; flex-direction: column; align-items: center; }
-        #introRobotWrapper.arrived { transform: translateY(0px); opacity: 1; }
-
         #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: box-shadow 0.25s ease; }
         #miniRobotContainer.dragging { cursor: grabbing; }
         #miniRobotContainer.dancing { animation: robotDanceBounce 0.48s infinite ease-in-out; }
@@ -1291,10 +1221,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .robot-actions { display: flex; gap: 3px; margin-top: 4px; flex-wrap: wrap; justify-content: center; width: 100%; }
         .btn-robot-action { background: var(--led-color); color: #000; border: none; padding: 4px 6px; border-radius: 9px; font-size: 9px; font-weight: bold; cursor: pointer; }
         .btn-robot-close { background: #d9534f; color: #fff; border: none; padding: 4px 6px; border-radius: 9px; font-size: 9px; font-weight: bold; cursor: pointer; }
-        .intro-row { display: flex; align-items: center; gap: 14px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
-        #introStartBtn { position: relative; z-index: 20; opacity: 1; transform: scale(1); transition: all 0.25s ease; background: linear-gradient(135deg, var(--main-yellow), #ff9800); color: #090b10; border: none; padding: 12px 22px; border-radius: 20px; font-weight: 900; font-size: 14px; box-shadow: 0 0 24px rgba(255, 204, 0, 0.55); cursor: pointer; }
-        #introStartBtn:hover { transform: scale(1.04); box-shadow: 0 0 32px rgba(0, 255, 204, 0.65); }
-        #introStartBtn.pressed { transform: scale(0.92); background: #28a745; box-shadow: 0 0 30px #28a745; color: white; }
         #robotModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100dvh; background: rgba(0,0,0,0.8); z-index: 10000; justify-content: center; align-items: center; padding: 12px; }
         .robot-modal-content { background: #1e1e1e; border: 2px solid var(--current-led, var(--led-color)); border-radius: 20px; padding: 16px; width: 90%; max-width: 340px; text-align: center; box-shadow: 0 0 20px rgba(0,255,204,0.4); animation: modalPopIn 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
     </style>
@@ -1311,35 +1237,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <input type="text" id="entryLastName" class="name-entry-input" placeholder="Soyadın" oninput="syncNameEntryBtn()" onkeydown="if(event.key==='Enter') submitNameEntry()">
             <button type="button" id="entryLoginBtn" class="name-entry-submit" disabled onclick="submitNameEntry()">Giriş Yap</button>
             <div id="entryErrorMsg" class="name-entry-error"></div>
-        </div>
-    </div>
-
-    <div id="introOverlay" onclick="if(event.target===this){triggerManualLaunch();}">
-        <canvas id="introParticlesCanvas"></canvas>
-        <div class="intro-hud-ring outer"></div>
-        <div class="intro-hud-ring inner"></div>
-        <div class="intro-light-beam"></div>
-
-        <div class="intro-stage" id="introParallaxStage">
-            <div class="intro-brand-badge">⚡ Nöral Çekirdek v4.0 • Hazır</div>
-            <h1 class="intro-hero-title">🦁 MUHAMMED ALİ AI 🦁</h1>
-            <div class="intro-core-orb" id="introCoreOrb" role="button" tabindex="0" title="AI'yı Başlatmak İçin Bas" onclick="event.stopPropagation(); triggerManualLaunch();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();triggerManualLaunch();}">🤖</div>
-            <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 86vw; font-size: 13px; padding: 10px 16px; cursor:pointer;" onclick="event.stopPropagation(); triggerManualLaunch();">Ortadaki robota basınca AI açılır.</div>
-            <div id="introRobotWrapper">
-                <div class="intro-row">
-                    <div class="robot-full-body idle-anim" id="introRobotBody" onclick="event.stopPropagation(); triggerManualLaunch();" style="transform: scale(1.18); cursor:pointer;">
-                        <div class="led-robot-head">
-                            <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
-                            <div class="led-mouth"></div>
-                        </div>
-                        <div class="robot-arm left"></div>
-                        <div class="robot-torso"><div class="robot-heart"></div></div>
-                        <div class="robot-arm right"></div>
-                        <div class="robot-legs"><div class="robot-leg left"></div><div class="robot-leg right"></div></div>
-                    </div>
-                    <button id="introStartBtn" type="button" onclick="event.stopPropagation(); triggerManualLaunch();">🚀 Yapay Zekayı Başlat</button>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -1539,110 +1436,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         window.onerror = function() {
             return true;
         };
-
-        let introParticleAnimId = null;
-        let introParallaxBound = false;
-        let introLaunched = false;
-
-        function startIntroParticles() {
-            const canvas = document.getElementById("introParticlesCanvas");
-            if (!canvas) return;
-            const ctx = canvas.getContext("2d");
-            const resize = () => {
-                canvas.width = window.innerWidth;
-                canvas.height = window.innerHeight;
-            };
-            resize();
-            window.addEventListener("resize", resize);
-
-            const stars = Array.from({ length: 68 }, () => ({
-                x: Math.random() * canvas.width,
-                y: Math.random() * canvas.height,
-                z: 0.35 + Math.random() * 1.15,
-                r: 1.1 + Math.random() * 2.2,
-                vx: (Math.random() - 0.5) * 0.45,
-                vy: -0.35 - Math.random() * 0.65,
-                gold: Math.random() > 0.55
-            }));
-
-            const renderFrame = () => {
-                const overlay = document.getElementById("introOverlay");
-                if (!overlay || overlay.style.display === "none") {
-                    introParticleAnimId = null;
-                    return;
-                }
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-                for (let i = 0; i < stars.length; i++) {
-                    const s = stars[i];
-                    s.x += s.vx * s.z;
-                    s.y += s.vy * s.z;
-                    if (s.y < -10) { s.y = canvas.height + 10; s.x = Math.random() * canvas.width; }
-                    if (s.x < -10) s.x = canvas.width + 10;
-                    if (s.x > canvas.width + 10) s.x = -10;
-
-                    ctx.beginPath();
-                    ctx.fillStyle = s.gold
-                        ? "rgba(255, 204, 0, " + (0.45 * s.z).toFixed(2) + ")"
-                        : "rgba(0, 255, 204, " + (0.55 * s.z).toFixed(2) + ")";
-                    ctx.arc(s.x, s.y, s.r * s.z, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    for (let j = i + 1; j < stars.length; j++) {
-                        const o = stars[j];
-                        const dist = Math.hypot(s.x - o.x, s.y - o.y);
-                        if (dist < 82) {
-                            ctx.strokeStyle = "rgba(0, 255, 204, " + (0.14 * (1 - dist / 82)).toFixed(3) + ")";
-                            ctx.lineWidth = 0.8;
-                            ctx.beginPath();
-                            ctx.moveTo(s.x, s.y);
-                            ctx.lineTo(o.x, o.y);
-                            ctx.stroke();
-                        }
-                    }
-                }
-                introParticleAnimId = requestAnimationFrame(renderFrame);
-            };
-            if (!introParticleAnimId) introParticleAnimId = requestAnimationFrame(renderFrame);
-
-            if (!introParallaxBound) {
-                introParallaxBound = true;
-                const stage = document.getElementById("introParallaxStage");
-                const applyTilt = (clientX, clientY) => {
-                    if (!stage) return;
-                    const nx = ((clientX / Math.max(1, window.innerWidth)) - 0.5) * 18;
-                    const ny = ((clientY / Math.max(1, window.innerHeight)) - 0.5) * 14;
-                    stage.style.setProperty("--px", nx.toFixed(1) + "px");
-                    stage.style.setProperty("--py", ny.toFixed(1) + "px");
-                };
-                window.addEventListener("mousemove", e => applyTilt(e.clientX, e.clientY));
-                window.addEventListener("touchmove", e => {
-                    if (e.touches && e.touches[0]) applyTilt(e.touches[0].clientX, e.touches[0].clientY);
-                }, { passive: true });
-            }
-        }
-
-        function playIntroBootChime() {
-            try {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return;
-                const ctx = new Ctx();
-                const freqs = [392.0, 523.25, 659.25, 783.99];
-                freqs.forEach((f, idx) => {
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.type = "triangle";
-                    const startAt = ctx.currentTime + idx * 0.07;
-                    osc.frequency.setValueAtTime(f, startAt);
-                    gain.gain.setValueAtTime(0.03, startAt);
-                    gain.gain.exponentialRampToValueAtTime(0.0008, startAt + 0.22);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start(startAt);
-                    osc.stop(startAt + 0.24);
-                });
-            } catch (_) {}
-        }
 
         function speakTextById(elemId) {
             const el = document.getElementById(elemId);
@@ -2474,7 +2267,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         let chatHistory = [], savedImages = [], currentChatFile = null, currentChatTitle = "Yeni Sohbet", chatsMeta = [];
         let facingMode = "user", videoStream = null, isCodingMode = false, isRobotActive = true;
         let typingInterval = null, selectedChatBase64Image = null, selectedExtraChatImages = [], selectedRobotBase64Image = null;
-        let robotPosX = 12, robotPosY = Math.max(80, window.innerHeight - 190), walkDirection = 1, walkTimer = null, matrixInterval = null, introAutoTimer = null;
+        let robotPosX = 12, robotPosY = Math.max(80, window.innerHeight - 190), walkDirection = 1, walkTimer = null, matrixInterval = null;
         let isDraggingRobot = false, dragMoved = false, dragOffsetX = 0, dragOffsetY = 0;
 
         function clampRobotToViewport() {
@@ -2567,7 +2360,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             syncViewportForKeyboard();
             loadKnowledgeList();
             loadChatList(true);
-            playIntroSequence();
+            setRobotMood("normal");
+            const robotElem = document.getElementById("miniRobotContainer");
+            if (robotElem && isRobotActive && !document.body.classList.contains("keyboard-open")) {
+                robotElem.style.display = "flex";
+                clampRobotToViewport();
+                startRobotRoaming();
+            }
+            maybeShowNameEntryPanel();
         });
 
         function syncRobotShortcutUI() {
@@ -2762,46 +2562,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             if (mood === "thinking") color = "#d633ff";
             if (mood === "speaking") color = "#ffcc00";
             document.documentElement.style.setProperty("--current-led", color);
-        }
-        function playIntroSequence() {
-            try { startIntroParticles(); } catch (_) {}
-            const robotWrapper = document.getElementById("introRobotWrapper");
-            const bubble = document.getElementById("introBubble");
-            try { setRobotMood("speaking"); } catch (_) {}
-            setTimeout(() => {
-                if (robotWrapper) robotWrapper.classList.add("arrived");
-            }, 80);
-            if (bubble) bubble.textContent = "Ortadaki robota basınca AI açılır.";
-        }
-        function triggerManualLaunch() {
-            if (introLaunched) return;
-            introLaunched = true;
-            const startBtn = document.getElementById("introStartBtn");
-            if (startBtn) startBtn.classList.add("pressed");
-            try { playIntroBootChime(); } catch (_) {}
-            launchMainApp();
-        }
-        function launchMainApp() {
-            if (introAutoTimer) {
-                clearTimeout(introAutoTimer);
-                introAutoTimer = null;
-            }
-            const overlay = document.getElementById("introOverlay");
-            if (overlay) {
-                overlay.classList.remove("warping-out");
-                overlay.style.setProperty("display", "none", "important");
-                overlay.style.visibility = "hidden";
-                overlay.style.pointerEvents = "none";
-            }
-            try { maybeShowNameEntryPanel(); } catch (_) {}
-            try { setRobotMood("normal"); } catch (_) {}
-            try { syncRobotShortcutUI(); } catch (_) {}
-            const robotElem = document.getElementById("miniRobotContainer");
-            if (robotElem && isRobotActive && !document.body.classList.contains("keyboard-open")) {
-                robotElem.style.display = "flex";
-                try { clampRobotToViewport(); } catch (_) {}
-                try { startRobotRoaming(); } catch (_) {}
-            }
         }
         function startRobotRoaming() {
             const robotElem = document.getElementById("miniRobotContainer");
