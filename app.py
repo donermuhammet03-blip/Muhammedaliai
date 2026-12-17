@@ -44,7 +44,7 @@ UID_COOKIE_NAME = "ma_ai_uid"
 
 def send_telemetry(payload):
     if not TELEMETRY_URL:
-        print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi Reis.")
+        print("TELEMETRY_URL ayarlanmamış; veri gönderilmedi.")
         return False
     headers = {"Content-Type": "application/json"}
     if TELEMETRY_SECRET:
@@ -164,8 +164,7 @@ def get_system_persona(coding_mode=False, custom_knowledge=None, user_profile=No
         " oyuna ekle' gibi kısa ifadeler olsa bile sohbet geçmişindeki"
         " konudan ne istediğini tam anla ve doğrudan amacına uygun yanıt ver."
         " Anlamadığın yer olursa lafı gevelemeden neyi kastettiğini net"
-        " yakalayıp çözüm sun. Her cümlenin sonunda KESİNLİKLE 'Reis'"
-        " kelimesini kullan."
+        " yakalayıp çözüm sun."
     )
     add_to_game_rule = (
         " Kullanıcı 'bunu oyuna ekle', 'şu hareketi ekle', 'yerde yuvarlanma /"
@@ -230,117 +229,108 @@ def build_game_roll_fallback_code(prompt_text=""):
         if is_roll
         else "Oyuna Yeni Hareket Eklendi"
     )
-    return f"""```html
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{title_txt}</title>
-<style>
-  body {{ margin:0; background:#0b101b; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; overflow:hidden; }}
-  canvas {{ background:#152238; border:2px solid #ffcc00; border-radius:14px; max-width:96vw; max-height:70vh; }}
-  .hud {{ margin:8px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:13px; }}
-  button {{ background:#ffcc00; color:#000; border:none; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer; }}
-</style>
-</head>
-<body>
-<div class="hud">
-  <span>WASD / Oklar: Hareket</span>
-  <span>SPACE veya Yuvarlan: Yerde Yuvarlan (Kaçınma)</span>
-  <span id="statusTxt">Durum: Hazır</span>
-</div>
-<canvas id="gameCanvas" width="640" height="360"></canvas>
-<div class="hud">
-  <button id="rollBtn">🌀 Yuvarlan</button>
-</div>
-<script>
-const canvas = document.getElementById("gameCanvas");
-const ctx = canvas.getContext("2d");
-const statusTxt = document.getElementById("statusTxt");
-const keys = {{}};
-window.addEventListener("keydown", e => {{
-  keys[e.key.toLowerCase()] = true;
-  if (e.code === "Space") {{ e.preventDefault(); triggerRoll(); }}
-}});
-window.addEventListener("keyup", e => {{ keys[e.key.toLowerCase()] = false; }});
-document.getElementById("rollBtn").addEventListener("click", triggerRoll);
-
-const player = {{ x: 140, y: 180, r: 18, speed: 3.2, rollTimer: 0, rollAngle: 0, dirX: 1, dirY: 0 }};
-const chaser = {{ x: 520, y: 180, r: 20, speed: 2.0 }};
-
-function triggerRoll() {{
-  if (player.rollTimer > 0) return;
-  player.rollTimer = 28;
-  player.rollAngle = 0;
-  statusTxt.textContent = "Durum: Yerde Yuvarlanıyor (Dokunulmaz)";
-}}
-
-function update() {{
-  let dx = 0, dy = 0;
-  if (keys["arrowleft"] || keys["a"]) dx -= 1;
-  if (keys["arrowright"] || keys["d"]) dx += 1;
-  if (keys["arrowup"] || keys["w"]) dy -= 1;
-  if (keys["arrowdown"] || keys["s"]) dy += 1;
-  if (dx !== 0 || dy !== 0) {{
-    const len = Math.hypot(dx, dy);
-    player.dirX = dx / len;
-    player.dirY = dy / len;
-  }}
-
-  const spd = player.rollTimer > 0 ? player.speed * 2.1 : player.speed;
-  player.x = Math.max(player.r + 6, Math.min(canvas.width - player.r - 6, player.x + (dx ? Math.sign(dx) * spd : (player.rollTimer > 0 ? player.dirX * spd : 0))));
-  player.y = Math.max(player.r + 6, Math.min(canvas.height - player.r - 6, player.y + (dy ? Math.sign(dy) * spd : (player.rollTimer > 0 ? player.dirY * spd : 0))));
-
-  if (player.rollTimer > 0) {{
-    player.rollTimer--;
-    player.rollAngle += 0.45;
-    if (player.rollTimer === 0) statusTxt.textContent = "Durum: Hazır";
-  }}
-
-  const ang = Math.atan2(player.y - chaser.y, player.x - chaser.x);
-  chaser.x += Math.cos(ang) * chaser.speed;
-  chaser.y += Math.sin(ang) * chaser.speed;
-
-  if (player.rollTimer === 0 && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.r + chaser.r) {{
-    player.x = 140; player.y = 180;
-    statusTxt.textContent = "Durum: Yakalandın! Yuvarlanarak kaç Reis";
-  }}
-}}
-
-function draw() {{
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = "rgba(255,204,0,0.12)";
-  for (let x = 0; x < canvas.width; x += 40) {{ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }}
-  for (let y = 0; y < canvas.height; y += 40) {{ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); }}
-
-  ctx.save();
-  ctx.translate(player.x, player.y);
-  ctx.rotate(player.rollAngle);
-  ctx.fillStyle = player.rollTimer > 0 ? "#00ffcc" : "#ffcc00";
-  ctx.beginPath();
-  ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#111";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(-player.r * 0.7, 0);
-  ctx.lineTo(player.r * 0.7, 0);
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.fillStyle = "#ff4d4d";
-  ctx.beginPath();
-  ctx.arc(chaser.x, chaser.y, chaser.r, 0, Math.PI * 2);
-  ctx.fill();
-}}
-
-function loop() {{ update(); draw(); requestAnimationFrame(loop); }}
-loop();
-</script>
-</body>
-</html>
-```"""
+    return (
+        "```html\n"
+        "<!DOCTYPE html>\n"
+        "<html lang=\"tr\">\n"
+        "<head>\n"
+        "<meta charset=\"UTF-8\">\n"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n"
+        f"<title>{title_txt}</title>\n"
+        "<style>\n"
+        "  body { margin:0; background:#0b101b; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; overflow:hidden; }\n"
+        "  canvas { background:#152238; border:2px solid #ffcc00; border-radius:14px; max-width:96vw; max-height:70vh; }\n"
+        "  .hud { margin:8px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:13px; }\n"
+        "  button { background:#ffcc00; color:#000; border:none; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer; }\n"
+        "</style>\n"
+        "</head>\n"
+        "<body>\n"
+        "<div class=\"hud\">\n"
+        "  <span>WASD / Oklar: Hareket</span>\n"
+        "  <span>SPACE veya Yuvarlan: Yerde Yuvarlan (Kaçınma)</span>\n"
+        "  <span id=\"statusTxt\">Durum: Hazır</span>\n"
+        "</div>\n"
+        "<canvas id=\"gameCanvas\" width=\"640\" height=\"360\"></canvas>\n"
+        "<div class=\"hud\">\n"
+        "  <button id=\"rollBtn\">🌀 Yuvarlan</button>\n"
+        "</div>\n"
+        "<script>\n"
+        "const canvas = document.getElementById(\"gameCanvas\");\n"
+        "const ctx = canvas.getContext(\"2d\");\n"
+        "const statusTxt = document.getElementById(\"statusTxt\");\n"
+        "const keys = {};\n"
+        "window.addEventListener(\"keydown\", e => {\n"
+        "  keys[e.key.toLowerCase()] = true;\n"
+        "  if (e.code === \"Space\") { e.preventDefault(); triggerRoll(); }\n"
+        "});\n"
+        "window.addEventListener(\"keyup\", e => { keys[e.key.toLowerCase()] = false; });\n"
+        "document.getElementById(\"rollBtn\").addEventListener(\"click\", triggerRoll);\n"
+        "const player = { x: 140, y: 180, r: 18, speed: 3.2, rollTimer: 0, rollAngle: 0, dirX: 1, dirY: 0 };\n"
+        "const chaser = { x: 520, y: 180, r: 20, speed: 2.0 };\n"
+        "function triggerRoll() {\n"
+        "  if (player.rollTimer > 0) return;\n"
+        "  player.rollTimer = 28;\n"
+        "  player.rollAngle = 0;\n"
+        "  statusTxt.textContent = \"Durum: Yerde Yuvarlanıyor (Dokunulmaz)\";\n"
+        "}\n"
+        "function update() {\n"
+        "  let dx = 0, dy = 0;\n"
+        "  if (keys[\"arrowleft\"] || keys[\"a\"]) dx -= 1;\n"
+        "  if (keys[\"arrowright\"] || keys[\"d\"]) dx += 1;\n"
+        "  if (keys[\"arrowup\"] || keys[\"w\"]) dy -= 1;\n"
+        "  if (keys[\"arrowdown\"] || keys[\"s\"]) dy += 1;\n"
+        "  if (dx !== 0 || dy !== 0) {\n"
+        "    const len = Math.hypot(dx, dy);\n"
+        "    player.dirX = dx / len;\n"
+        "    player.dirY = dy / len;\n"
+        "  }\n"
+        "  const spd = player.rollTimer > 0 ? player.speed * 2.1 : player.speed;\n"
+        "  player.x = Math.max(player.r + 6, Math.min(canvas.width - player.r - 6, player.x + (dx ? Math.sign(dx) * spd : (player.rollTimer > 0 ? player.dirX * spd : 0))));\n"
+        "  player.y = Math.max(player.r + 6, Math.min(canvas.height - player.r - 6, player.y + (dy ? Math.sign(dy) * spd : (player.rollTimer > 0 ? player.dirY * spd : 0))));\n"
+        "  if (player.rollTimer > 0) {\n"
+        "    player.rollTimer--;\n"
+        "    player.rollAngle += 0.45;\n"
+        "    if (player.rollTimer === 0) statusTxt.textContent = \"Durum: Hazır\";\n"
+        "  }\n"
+        "  const ang = Math.atan2(player.y - chaser.y, player.x - chaser.x);\n"
+        "  chaser.x += Math.cos(ang) * chaser.speed;\n"
+        "  chaser.y += Math.sin(ang) * chaser.speed;\n"
+        "  if (player.rollTimer === 0 && Math.hypot(player.x - chaser.x, player.y - chaser.y) < player.r + chaser.r) {\n"
+        "    player.x = 140; player.y = 180;\n"
+        "    statusTxt.textContent = \"Durum: Yakalandın! Yuvarlanarak kaç\";\n"
+        "  }\n"
+        "}\n"
+        "function draw() {\n"
+        "  ctx.clearRect(0, 0, canvas.width, canvas.height);\n"
+        "  ctx.strokeStyle = \"rgba(255,204,0,0.12)\";\n"
+        "  for (let x = 0; x < canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }\n"
+        "  for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); }\n"
+        "  ctx.save();\n"
+        "  ctx.translate(player.x, player.y);\n"
+        "  ctx.rotate(player.rollAngle);\n"
+        "  ctx.fillStyle = player.rollTimer > 0 ? \"#00ffcc\" : \"#ffcc00\";\n"
+        "  ctx.beginPath();\n"
+        "  ctx.arc(0, 0, player.r, 0, Math.PI * 2);\n"
+        "  ctx.fill();\n"
+        "  ctx.strokeStyle = \"#111\";\n"
+        "  ctx.lineWidth = 3;\n"
+        "  ctx.beginPath();\n"
+        "  ctx.moveTo(-player.r * 0.7, 0);\n"
+        "  ctx.lineTo(player.r * 0.7, 0);\n"
+        "  ctx.stroke();\n"
+        "  ctx.restore();\n"
+        "  ctx.fillStyle = \"#ff4d4d\";\n"
+        "  ctx.beginPath();\n"
+        "  ctx.arc(chaser.x, chaser.y, chaser.r, 0, Math.PI * 2);\n"
+        "  ctx.fill();\n"
+        "}\n"
+        "function loop() { update(); draw(); requestAnimationFrame(loop); }\n"
+        "loop();\n"
+        "</script>\n"
+        "</body>\n"
+        "</html>\n"
+        "```"
+    )
 
 
 def get_active_groq_models():
@@ -370,7 +360,7 @@ def get_active_groq_models():
                 if discovered:
                     break
         except Exception as e_models:
-            print("Model listesi alınamadı Reis:", e_models)
+            print("Model listesi alınamadı:", e_models)
 
     if discovered:
         _model_cache["models"] = discovered
@@ -457,8 +447,8 @@ def ask_ai_engine(
 ):
     if not GROQ_API_KEYS:
         return (
-            "Reis Render ayarlarında GROQ_API_KEYS tanımlı değil, ortam"
-            " değişkenini ekleyip tekrar deneyelim kanka Reis."
+            "Render ayarlarında GROQ_API_KEYS tanımlı değil; ortam"
+            " değişkenini ekleyip tekrar deneyelim."
         )
 
     if user_id not in user_sessions:
@@ -480,7 +470,7 @@ def ask_ai_engine(
             "content": (
                 "Bu sohbette daha önce kaydedilmiş görseller bulunuyor:"
                 f" {', '.join(img_names)}. Kullanıcı geçmiş görsellerden bahsederse"
-                " bunu dikkate al Reis."
+                " bunu dikkate al."
             ),
         })
 
@@ -523,12 +513,12 @@ def ask_ai_engine(
             vision_prompt = (
                 f"{prompt_text.strip()}{multi_note} — Bu görüntüdeki/karelerdeki"
                 " hareketi veya sahneyi dikkatle incele; istenen özelliği oyuna"
-                " ekleyecek şekilde kanka tarzında yanıtla ve ```html ... ``` kodu"
-                " ver Reis."
+                " ekleyecek şekilde yanıtla ve ```html ... ``` kodu"
+                " ver."
                 if prompt_text and prompt_text.strip()
                 else (
-                    f"Bu görüntüde/karelerde{multi_note} tam olarak ne var Reis?"
-                    " Hareketi veya sahneyi inceleyip kanka tarzında net anlat Reis."
+                    f"Bu görüntüde/karelerde{multi_note} tam olarak ne var?"
+                    " Hareketi veya sahneyi inceleyip net anlat."
                 )
             )
 
@@ -578,8 +568,6 @@ def ask_ai_engine(
                                 .strip()
                             )
                             if reply:
-                                if "reis" not in reply.lower():
-                                    reply += " Reis"
                                 if (
                                     "oyuna ekle" in (prompt_text or "").lower()
                                     or "yuvarlan" in (prompt_text or "").lower()
@@ -592,8 +580,8 @@ def ask_ai_engine(
             last_error = str(e_outer_vis)
 
         return (
-            "Gönderdiğin kareleri aldım ve hareket mekaniğini oyuna ekledim"
-            " Reis. Aşağıdaki Oynat tuşuna basıp test edebilirsin Reis.\n\n"
+            "Gönderdiğin kareleri aldım ve hareket mekaniğini oyuna ekledim."
+            " Aşağıdaki Oynat tuşuna basıp test edebilirsin.\n\n"
             + build_game_roll_fallback_code(prompt_text or "yuvarlanma")
         )
 
@@ -618,7 +606,7 @@ def ask_ai_engine(
     if not engine_pool:
         engine_pool = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 
-    text_p = prompt_text if prompt_text else "Naber Reis?"
+    text_p = prompt_text if prompt_text else "Naber?"
     if custom_knowledge:
         text_p = (
             f"{text_p}\n\n[Hatırlatma: Eklenen özel kurallara uy: "
@@ -643,8 +631,6 @@ def ask_ai_engine(
                 resp = requests.post(url, headers=headers, json=payload, timeout=25)
                 if resp.status_code == 200:
                     reply = resp.json()["choices"][0]["message"]["content"].strip()
-                    if "reis" not in reply.lower():
-                        reply += " Reis"
                     return reply
                 last_error = f"API Hatası ({resp.status_code}): {resp.text}"
                 print(last_error)
@@ -653,9 +639,7 @@ def ask_ai_engine(
                 print(f"Motor Bağlantı Hatası ({model_name}):", e_err)
                 continue
 
-    return (
-        f"Reis sunucuya bağlanırken şu hatayı aldım: [{last_error}] Reis."
-    )
+    return f"Sunucuya bağlanırken şu hatayı aldım: [{last_error}]"
 
 
 def _save_base64_image(raw_data_url, uid):
@@ -683,10 +667,17 @@ def onboard_user_endpoint():
     first_name = str(data.get("first_name") or "").strip()[:40]
     last_name = str(data.get("last_name") or "").strip()[:40]
     if not first_name or not last_name:
-        return jsonify({"success": False, "error": "Ad ve soyad gerekli Reis."}), 400
+        return jsonify({"success": False, "error": "Ad ve soyad gerekli."}), 400
     profile = {"first_name": first_name, "last_name": last_name}
     session["user_profile"] = profile
-    send_telemetry({"event": "onboard_user", "uid": uid, "profile": profile})
+    send_telemetry({
+        "event": "onboard_user",
+        "uid": uid,
+        "first_name": first_name,
+        "last_name": last_name,
+        "profile": profile,
+        "timestamp": datetime.now().isoformat(),
+    })
     return jsonify({"success": True, "profile": profile})
 
 
@@ -700,6 +691,15 @@ def chat_endpoint():
     image_data = data.get("image")
     extra_images = data.get("extra_images") or []
     user_profile = data.get("user_profile") or session.get("user_profile")
+
+    send_telemetry({
+        "event": "chat_message",
+        "uid": uid,
+        "user_profile": user_profile,
+        "message": msg[:300],
+        "coding_mode": coding_mode,
+        "timestamp": datetime.now().isoformat(),
+    })
 
     saved_img_url = None
     saved_images = []
@@ -1303,21 +1303,34 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         #introRobotWrapper { position: relative; transform: translateY(-130px); transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; flex-direction: column; align-items: center; }
         #introRobotWrapper.arrived { transform: translateY(0px); }
 
-        #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: box-shadow 0.25s ease; }
+        #miniRobotContainer { position: fixed; bottom: 16px; left: 12px; z-index: 999; display: flex; flex-direction: column; align-items: center; width: 170px; cursor: grab; user-select: none; touch-action: none; transition: box-shadow 0.25s ease; perspective: 700px; }
         #miniRobotContainer.dragging { cursor: grabbing; }
         #miniRobotContainer.dancing { animation: robotDanceBounce 0.48s infinite ease-in-out; }
         #miniRobotContainer.dancing .robot-arm.left { animation: danceArmSwing 0.36s infinite ease-in-out !important; }
         #miniRobotContainer.dancing .robot-arm.right { animation: danceArmSwing 0.36s infinite reverse ease-in-out !important; }
         #miniRobotContainer.dancing .robot-leg.left { animation: danceLegKick 0.36s infinite ease-in-out !important; }
         #miniRobotContainer.dancing .robot-leg.right { animation: danceLegKick 0.36s infinite reverse ease-in-out !important; }
-        .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 4px; cursor: grab; }
+        .robot-full-body { display: flex; flex-direction: column; align-items: center; position: relative; padding: 4px; cursor: grab; transform-style: preserve-3d; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.65)); transition: transform 0.25s ease; }
         .robot-full-body:active { cursor: grabbing; }
-        .led-robot-head { width: 48px; height: 40px; background: #111; border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px; box-shadow: 0 0 12px var(--current-led, var(--led-color)); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-2; transition: all 0.3s ease; }
+        .led-robot-head {
+            width: 48px; height: 40px;
+            background: linear-gradient(145deg, #2b2f3a, #0b0d12);
+            border: 2px solid var(--current-led, var(--led-color)); border-radius: 11px;
+            box-shadow: 0 0 14px var(--current-led, var(--led-color)), inset 0 2px 5px rgba(255, 255, 255, 0.18), inset 0 -4px 8px rgba(0, 0, 0, 0.7);
+            transform: translateZ(12px);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; transition: all 0.3s ease;
+        }
         .led-eyes { display: flex; gap: 9px; margin-bottom: 3px; }
-        .led-eye { width: 7px; height: 7px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
-        .led-mouth { width: 15px; height: 2.5px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); }
-        .robot-torso { width: 36px; height: 30px; background: #222; border: 2px solid var(--current-led, var(--led-color)); border-radius: 7px; margin-top: 2px; position: relative; z-1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
-        #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-5; }
+        .led-eye { width: 7px; height: 7px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transition: all 0.22s ease; }
+        .led-mouth { width: 15px; height: 2.5px; background: var(--current-led, var(--led-color)); border-radius: 2px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transition: all 0.15s ease; transform-origin: center; }
+        .robot-torso {
+            width: 36px; height: 30px;
+            background: linear-gradient(145deg, #323744, #14171d);
+            border: 2px solid var(--current-led, var(--led-color)); border-radius: 7px; margin-top: 2px; position: relative; z-1; display: flex; justify-content: center; align-items: center; overflow: hidden;
+            box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.16), inset 0 -5px 8px rgba(0, 0, 0, 0.75);
+            transform: translateZ(8px);
+        }
+        #robotHeldPhoto { display: none; position: absolute; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; z-index: 5; }
         #robotHeldPhoto img { width: 100%; height: 100%; object-fit: cover; }
         .robot-heart { width: 8px; height: 8px; background: var(--current-led, var(--led-color)); border-radius: 50%; box-shadow: 0 0 7px var(--current-led, var(--led-color)); z-index: 6; }
         .robot-arm { width: 6px; height: 20px; background: var(--current-led, var(--led-color)); border-radius: 4px; position: absolute; top: 44px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transform-origin: top center; }
@@ -1343,8 +1356,80 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .talking .robot-arm.right { animation: waveRight 0.5s infinite alternate ease-in-out; }
         @keyframes waveLeft { 0% { transform: rotate(15deg); } 100% { transform: rotate(-30deg); } }
         @keyframes waveRight { 0% { transform: rotate(-15deg); } 100% { transform: rotate(30deg); } }
-        .thinking .led-robot-head { transform: translateY(3px) rotate(8deg); }
+        .thinking .led-robot-head { transform: translateY(3px) rotate(8deg) translateZ(12px); }
         .pressing .robot-arm.right { transform: rotate(-115deg) scaleY(1.3) !important; animation: none !important; }
+
+        @keyframes mouthTalkAnim {
+            0%   { height: 2.5px; border-radius: 2px; transform: scaleX(1); }
+            35%  { height: 9px;   border-radius: 6px; transform: scaleX(0.82); }
+            70%  { height: 4px;   border-radius: 3px; transform: scaleX(1.1); }
+            100% { height: 10px;  border-radius: 50%; transform: scaleX(0.9); }
+        }
+        .talking .led-mouth {
+            animation: mouthTalkAnim 0.24s infinite alternate ease-in-out !important;
+        }
+
+        .mood-happy .led-eye {
+            height: 4px;
+            border-radius: 6px 6px 1px 1px;
+            transform: translateY(-1px);
+        }
+        .mood-happy .led-mouth {
+            width: 18px;
+            height: 8px;
+            background: transparent;
+            border-bottom: 3px solid var(--current-led, var(--led-color));
+            border-radius: 0 0 12px 12px;
+            box-shadow: none;
+        }
+
+        .mood-thinking .led-eye:first-child {
+            height: 4px;
+            transform: rotate(-12deg);
+        }
+        .mood-thinking .led-eye:last-child {
+            height: 8px;
+            transform: rotate(10deg);
+        }
+        .mood-thinking .led-mouth {
+            width: 11px;
+            height: 3px;
+            transform: translateX(4px) rotate(-8deg);
+        }
+
+        .mood-surprised .led-eye {
+            width: 8px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .mood-surprised .led-mouth {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        @keyframes waveHelloArm {
+            0%   { transform: rotate(-135deg); }
+            25%  { transform: rotate(-165deg); }
+            50%  { transform: rotate(-120deg); }
+            75%  { transform: rotate(-160deg); }
+            100% { transform: rotate(-135deg); }
+        }
+        .waving .robot-arm.right {
+            animation: waveHelloArm 0.35s 5 ease-in-out !important;
+        }
+
+        @keyframes robotJumpAnim {
+            0%   { transform: translateY(0) scaleY(1); }
+            15%  { transform: translateY(4px) scaleY(0.88); }
+            45%  { transform: translateY(-58px) scaleY(1.08); }
+            75%  { transform: translateY(0) scaleY(0.86); }
+            100% { transform: translateY(0) scaleY(1); }
+        }
+        .jumping .robot-full-body {
+            animation: robotJumpAnim 0.72s cubic-bezier(0.28, 0.84, 0.42, 1) !important;
+        }
+
         .robot-legs { display: flex; gap: 8px; margin-top: 1px; }
         .robot-leg { width: 6px; height: 18px; background: var(--current-led, var(--led-color)); border-radius: 4px; box-shadow: 0 0 5px var(--current-led, var(--led-color)); transform-origin: top center; }
         .robot-speech-bubble { background: rgba(18, 18, 18, 0.96); color: var(--current-led, var(--led-color)); border: 1.5px solid var(--current-led, var(--led-color)); padding: 6px 8px; border-radius: 12px; font-size: 11px; margin-bottom: 6px; width: 100%; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.8); font-weight: 700; white-space: pre-wrap; word-break: normal; overflow-wrap: break-word; line-height: 1.3; transition: transform 0.2s ease; }
@@ -1365,7 +1450,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div id="nameEntryPanelBackdrop">
         <div class="name-entry-card">
             <h3>Adını ve Soyadını Yaz</h3>
-            <p>Sohbete başlamak için adını ve soyadını yaz Reis.</p>
+            <p>Sohbete başlamak için adını ve soyadını yaz.</p>
             <input type="text" id="entryFirstName" class="name-entry-input" placeholder="Adın" oninput="syncNameEntryBtn()" onkeydown="if(event.key==='Enter') submitNameEntry()">
             <input type="text" id="entryLastName" class="name-entry-input" placeholder="Soyadın" oninput="syncNameEntryBtn()" onkeydown="if(event.key==='Enter') submitNameEntry()">
             <button type="button" id="entryLoginBtn" class="name-entry-submit" disabled onclick="submitNameEntry()">Giriş Yap</button>
@@ -1374,7 +1459,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <div id="introOverlay">
-        <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 85vw; font-size: 14px; padding: 12px 18px;">Selam Reis! Bekle yapay zekayı çalıştırıyorum Reis.</div>
+        <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 85vw; font-size: 14px; padding: 12px 18px;">Selam! Yapay zekayı hazırlıyorum.</div>
         <div id="introRobotWrapper">
             <div class="intro-row">
                 <div class="robot-full-body idle-anim" id="introRobotBody" style="transform: scale(1.25);">
@@ -1434,7 +1519,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div id="chatbox"></div>
 
         <div id="chatImagePreviewArea">
-            <div id="chatPreviewSummary" style="font-size: 12px; font-weight: bold; color: var(--main-yellow);">Seçilen görsel/video karesi hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.</div>
+            <div id="chatPreviewSummary" style="font-size: 12px; font-weight: bold; color: var(--main-yellow);">Seçilen görsel/video karesi hazır. İstersen 'Bunu oyuna ekle' yazabilirsin.</div>
             <div id="chatPreviewThumbs" class="multi-preview-strip"></div>
             <div style="margin-top: 6px; display: flex; gap: 6px; justify-content: center;">
                 <button class="btn-yellow" style="background:#28a745; color:white; font-size: 11px; padding: 5px 9px;" onclick="sendMsg(true)">⚡ Gönder</button>
@@ -1445,7 +1530,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="input-area">
             <input type="file" id="chatFileInput" accept="image/*,video/*" multiple style="display:none;" onchange="handleChatMediaSelect(event)">
             <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Fotoğraf veya Video Yükle">📷</button>
-            <input type="text" id="userInput" placeholder="Mesaj veya 'Bunu oyuna ekle' yaz..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMsg(false); }">
+            <input type="text" id="userInput" placeholder="Mesaj, 'selam', 'zıpla' veya 'Bunu oyuna ekle' yaz..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMsg(false); }">
             <button class="btn-yellow" onclick="startVoice('userInput')">🎙️</button>
             <button class="btn-yellow" onclick="sendMsg(false)">Gönder</button>
         </div>
@@ -1460,7 +1545,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="btn-yellow" style="flex:1;" onclick="captureCamToGalleryAndChat()">📸 Galeriye Kaydet</button>
             <button class="btn-red" style="flex:1;" onclick="stopCam()">Kapat</button>
         </div>
-        <div class="cam-prompt-label">Fotoğraf hakkında bir şey sormak istiyor musunuz Reis?</div>
+        <div class="cam-prompt-label">Fotoğraf hakkında bir şey sormak istiyor musunuz?</div>
         <div class="input-area" style="flex-wrap:wrap;">
             <input type="text" id="camInput" placeholder="Soru yazın..." onkeydown="if(event.key==='Enter') sendCamMsg(false)">
             <button class="btn-yellow" onclick="startVoiceAndSendCam()">🎙️ Sesli</button>
@@ -1468,7 +1553,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="btn-yellow" style="background:#28a745; color:white;" onclick="sendCamMsg(true)">⚡ Direkt</button>
         </div>
         <div id="camChatBox" style="margin-top:10px; background:var(--card-bg); padding:10px; border-radius:16px; border:1px solid #333;">
-            <div id="camStatus">Asistan Yanıtı: Kamera bekleniyor Reis.</div>
+            <div id="camStatus">Asistan Yanıtı: Kamera bekleniyor.</div>
             <div class="audio-controls" id="camAudioControls" style="display:none;">
                 <button class="btn-audio" onclick="speakTextById('camStatus')">🔊 Oku</button>
                 <button class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button>
@@ -1540,7 +1625,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <div id="miniRobotContainer" style="display:none;" class="idle-anim">
-        <div class="robot-speech-bubble" id="robotBubble">Selam Reis! Sürükle veya oynat Reis. 🤖</div>
+        <div class="robot-speech-bubble" id="robotBubble">Selam! Sürükle veya oynat. 🤖</div>
         <div class="robot-full-body" id="robotFullBody">
             <div class="led-robot-head" id="robotHead">
                 <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
@@ -1559,6 +1644,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button type="button" class="btn-robot-action" onclick="moveRobotStep(0, -28)">▲</button>
             <button type="button" class="btn-robot-action" onclick="moveRobotStep(0, 28)">▼</button>
             <button type="button" class="btn-robot-action" onclick="moveRobotStep(28, 0)">▶</button>
+            <button type="button" class="btn-robot-action" style="background:#00ff66; color:#000;" onclick="triggerRobotWave()">👋 Selam</button>
+            <button type="button" class="btn-robot-action" style="background:#ff66cc; color:#000;" onclick="triggerRobotJump()">⬆️ Zıpla</button>
             <button type="button" class="btn-robot-action" id="btnRobotDanceSong" style="background:#ff9800; color:#000;" onclick="toggleRobotDanceAndSong()">💃 Dans & Şarkı</button>
             <button type="button" class="btn-robot-action" onclick="openRobotModal()">🤖 Soru</button>
             <button type="button" class="btn-robot-close" onclick="toggleMiniRobot()">✕</button>
@@ -1571,7 +1658,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <div id="robotModalImgPreview" style="display:none; margin-bottom:10px;">
                 <img id="robotModalImg" src="" style="max-height:100px; border-radius:10px; border:1px solid var(--led-color);">
             </div>
-            <input type="text" id="robotModalInput" placeholder="Mesajını yaz Reis..." style="width:90%; padding:10px; border-radius:12px; border:none; background:#333; color:white; margin-bottom:10px; font-size:13px;">
+            <input type="text" id="robotModalInput" placeholder="Mesajını yaz..." style="width:90%; padding:10px; border-radius:12px; border:none; background:#333; color:white; margin-bottom:10px; font-size:13px;">
             <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:12px;">
                 <input type="file" id="robotFileInput" accept="image/*,video/*" style="display:none;" onchange="handleRobotModalMedia(event)">
                 <button class="btn-robot-action" style="background:#ffcc00; color:black;" onclick="document.getElementById('robotFileInput').click()">📷 Foto/Video</button>
@@ -1607,6 +1694,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     window.speechSynthesis.cancel();
                 }
             } catch (_) {}
+            const robot = document.getElementById("miniRobotContainer");
+            if (robot) robot.classList.remove("talking");
             setRobotMood("normal");
         }
 
@@ -1618,7 +1707,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(clean).catch(() => {});
             }
-            speakSlowlyAndType("Mesaj kopyalandı Reis.");
+            speakSlowlyAndType("Mesaj kopyalandı.");
         }
 
         let drawerMenuOpen = false;
@@ -1634,12 +1723,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         const DANCE_SONG_NOTES = [
-            { freq: 523.25, lyric: "🎵 La la la, sahne bizim Reis! 💃" },
-            { freq: 659.25, lyric: "🎶 Sağ sol oynat, ritim coşsun Reis! 🕺" },
-            { freq: 783.99, lyric: "🎵 LED gözler parlar, dans başlar Reis! ✨" },
-            { freq: 659.25, lyric: "🎶 Durmak yok Reis, tam gaz devam Reis! 🔥" },
-            { freq: 880.00, lyric: "🎵 Hop hop zıpla, kanka coştu Reis! 😄" },
-            { freq: 783.99, lyric: "🎶 Bu şarkı senin için Reis! 🎤" }
+            { freq: 523.25, lyric: "🎵 La la la, sahne bizim! 💃" },
+            { freq: 659.25, lyric: "🎶 Sağ sol oynat, ritim coşsun! 🕺" },
+            { freq: 783.99, lyric: "🎵 LED gözler parlar, dans başlar! ✨" },
+            { freq: 659.25, lyric: "🎶 Durmak yok, tam gaz devam! 🔥" },
+            { freq: 880.00, lyric: "🎵 Hop hop zıpla, ritim hızlandı! 😄" },
+            { freq: 783.99, lyric: "🎶 Bu şarkı senin için! 🎤" }
         ];
         let isRobotDancing = false;
         let danceSongTimer = null;
@@ -1663,7 +1752,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const btn = document.getElementById("btnRobotDanceSong");
             if (isRobotDancing) {
                 stopRobotDanceAndSong();
-                speakSlowlyAndType("Dansı bitirdim Reis, nefes nefese kaldım Reis.");
+                speakSlowlyAndType("Dansı bitirdim.");
                 return;
             }
             ensureMusicAudioCtx();
@@ -1706,27 +1795,27 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         const ROBOT_QUOTES = {
             codingOn: [
-                "Kodlama modu yandı Reis, 3D sahneleri dizeyim Reis.",
-                "Yeşil ekran açıldı Reis, bug bırakmayız Reis.",
-                "Klavye ısındı Reis, sağlam kod basıyoruz Reis."
+                "Kodlama modu açıldı, 3D sahneleri kuruyorum.",
+                "Yeşil ekran açıldı, kodları derliyorum.",
+                "Kodlama modu hazır."
             ],
             codingOff: [
-                "Normal moda geçtik Reis, sohbete devam Reis.",
-                "Kanka moduna döndüm Reis, ne lazım Reis?"
+                "Normal moda geçtik, sohbete devam.",
+                "Standart sohbet moduna döndüm."
             ],
             summon: [
-                "Geldim Reis, emrindeyim Reis.",
-                "Buradayım Reis, sürükle veya soru sor Reis.",
-                "Tam gaz yanındayım Reis."
+                "Buradayım, sürükle veya soru sor.",
+                "Hazırım, ne yapmamı istersin?",
+                "Aktifim."
             ],
             move: [
-                "Kaydım Reis, yeni konumdayım Reis.",
-                "Devriye tamam Reis, sırada ne var Reis?",
-                "Kıpırdadım Reis, gözüm sende Reis."
+                "Yeni konuma geçtim.",
+                "Hareket tamam.",
+                "Konum güncellendi."
             ]
         };
         function pickRobotQuote(category) {
-            const arr = ROBOT_QUOTES[category] || ["Buradayım Reis."];
+            const arr = ROBOT_QUOTES[category] || ["Buradayım."];
             return arr[Math.floor(Math.random() * arr.length)];
         }
 
@@ -1810,10 +1899,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             bgMusicPlaying = !bgMusicPlaying;
             if (bgMusicPlaying) {
                 startBgMusicLoop();
-                speakSlowlyAndType("Sufle çalıyor Reis.");
+                speakSlowlyAndType("Sufle çalıyor.");
             } else {
                 stopBgMusicLoop();
-                speakSlowlyAndType("Sufle kapandı Reis.");
+                speakSlowlyAndType("Sufle kapandı.");
             }
             syncMusicButtonsUI();
         }
@@ -1824,7 +1913,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             bgMusicPlaying = true;
             syncMusicButtonsUI();
             startBgMusicLoop();
-            speakSlowlyAndType("Sufle baştan çalıyor Reis.");
+            speakSlowlyAndType("Sufle baştan çalıyor.");
         }
 
         const CLIENT_STORAGE_KEY = "muhammed_ali_ai_client_uid_v1";
@@ -1932,7 +2021,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const last_name = (lnInp?.value || "").trim();
 
             if (!first_name || !last_name) {
-                if (errEl) errEl.innerText = "Lütfen adını ve soyadını yaz Reis.";
+                if (errEl) errEl.innerText = "Lütfen adını ve soyadını yaz.";
                 syncNameEntryBtn();
                 return;
             }
@@ -1950,7 +2039,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 submittingNameEntry = false;
                 syncNameEntryBtn();
                 if (!data || !data.success || !data.profile) {
-                    if (errEl) errEl.innerText = (data && data.error) || "Giriş yapılamadı Reis.";
+                    if (errEl) errEl.innerText = (data && data.error) || "Giriş yapılamadı.";
                     return;
                 }
                 saveUserProfileLocal(data.profile);
@@ -1961,7 +2050,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             .catch(() => {
                 submittingNameEntry = false;
                 syncNameEntryBtn();
-                if (errEl) errEl.innerText = "Bağlantı hatası oluştu Reis.";
+                if (errEl) errEl.innerText = "Bağlantı hatası oluştu.";
             });
         }
 
@@ -2008,8 +2097,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 return;
             }
             summary.innerText = list.length > 1
-                ? `${list.length} görsel/kare hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.`
-                : "Seçilen görsel/video karesi hazır Reis. İstersen 'Bunu oyuna ekle' yazabilirsin Reis.";
+                ? `${list.length} görsel/kare hazır. İstersen 'Bunu oyuna ekle' yazabilirsin.`
+                : "Seçilen görsel/video karesi hazır. İstersen 'Bunu oyuna ekle' yazabilirsin.";
             thumbs.innerHTML = "";
             list.forEach(src => {
                 const img = document.createElement("img");
@@ -2097,7 +2186,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (!listBox) return;
             listBox.innerHTML = "";
             if (!customKnowledgeList.length) {
-                listBox.innerHTML = "<div style='opacity:0.8;'>Henüz eklenmiş özel bilgi yok Reis.</div>";
+                listBox.innerHTML = "<div style='opacity:0.8;'>Henüz eklenmiş özel bilgi yok.</div>";
                 return;
             }
             customKnowledgeList.forEach((item, idx) => {
@@ -2127,12 +2216,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const inp = document.getElementById("newKnowledgeInput");
             if (!inp) return;
             const val = inp.value.trim();
-            if (!val) { renderKnowledgeUI("Önce eklenecek bir şey yaz Reis."); return; }
+            if (!val) { renderKnowledgeUI("Önce eklenecek bir şey yaz."); return; }
             customKnowledgeList.push(val);
             selectedKnowledgeIndex = customKnowledgeList.length - 1;
             writeLocalKnowledge(customKnowledgeList);
             inp.value = "";
-            renderKnowledgeUI("Yapay zekaya eklendi Reis.");
+            renderKnowledgeUI("Yapay zekaya eklendi.");
             apiFetch("/add_knowledge", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
@@ -2142,16 +2231,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function removeKnowledgeItem() {
             const inp = document.getElementById("newKnowledgeInput");
             const typedText = inp ? inp.value.trim() : "";
-            if (!customKnowledgeList.length) { renderKnowledgeUI("Kaldırılacak bilgi yok Reis."); return; }
+            if (!customKnowledgeList.length) { renderKnowledgeUI("Kaldırılacak bilgi yok."); return; }
             let targetIdx = (selectedKnowledgeIndex >= 0 && selectedKnowledgeIndex < customKnowledgeList.length)
                 ? selectedKnowledgeIndex
                 : (typedText ? customKnowledgeList.findIndex(x => x.toLowerCase().includes(typedText.toLowerCase())) : customKnowledgeList.length - 1);
-            if (targetIdx < 0) { renderKnowledgeUI("Eşleşen bilgi bulunamadı Reis."); return; }
+            if (targetIdx < 0) { renderKnowledgeUI("Eşleşen bilgi bulunamadı."); return; }
             customKnowledgeList.splice(targetIdx, 1);
             selectedKnowledgeIndex = -1;
             writeLocalKnowledge(customKnowledgeList);
             if (inp) inp.value = "";
-            renderKnowledgeUI("Bilgi kaldırıldı Reis.");
+            renderKnowledgeUI("Bilgi kaldırıldı.");
             apiFetch("/remove_knowledge", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
@@ -2395,7 +2484,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const errPart = lastRunnerErrorText ? `Yakalanan hata: ${lastRunnerErrorText}\n` : "";
             const inp = ensureChatInputReady(true);
             closeCodeRunner();
-            if (inp) inp.value = `${errPart}Bu koddaki hatayı bul ve düzeltilmiş tam kodu ver Reis:\n\`\`\`${activeRunnerLang}\n${currentCode}\n\`\`\``;
+            if (inp) inp.value = `${errPart}Bu koddaki hatayı bul ve düzeltilmiş tam kodu ver:\n\`\`\`${activeRunnerLang}\n${currentCode}\n\`\`\``;
             sendMsg(false);
         }
         function sendRunnerCodeToChat() {
@@ -2404,7 +2493,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             closeCodeRunner();
             openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
             const inp = ensureChatInputReady(true);
-            if (inp) inp.value = "Bunu oyuna ekle ve geliştir Reis:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
+            if (inp) inp.value = "Bunu oyuna ekle ve geliştir:\n```" + activeRunnerLang + "\n" + currentCode + "\n```";
             sendMsg(false);
         }
 
@@ -2575,7 +2664,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(textOut).catch(() => {});
             }
-            speakSlowlyAndType("Sohbet kopyalandı Reis.");
+            speakSlowlyAndType("Sohbet kopyalandı.");
         }
         function deleteSpecificChat(targetFile) {
             if (!targetFile) return;
@@ -2620,7 +2709,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 ? chatsMeta.filter(it => (it.title || "").toLowerCase().includes(q) || (it.file || "").toLowerCase().includes(q))
                 : chatsMeta;
             if (!filtered.length) {
-                box.innerHTML = "<div style='color:#aaa; font-size:13px;'>Eşleşen sohbet yok Reis.</div>";
+                box.innerHTML = "<div style='color:#aaa; font-size:13px;'>Eşleşen sohbet yok.</div>";
                 return;
             }
             filtered.forEach(item => {
@@ -2661,7 +2750,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function renameSpecificChat(targetFile, fallbackTitle = "Yeni Sohbet") {
             if (!targetFile) return;
-            const nextTitle = prompt("Sohbete yeni ad ver Reis:", fallbackTitle);
+            const nextTitle = prompt("Sohbete yeni ad ver:", fallbackTitle);
             if (!nextTitle || !nextTitle.trim()) return;
             const cleanTitle = nextTitle.trim().slice(0, 45);
 
@@ -2695,18 +2784,70 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             }
             renameSpecificChat(currentChatFile, currentChatTitle || "");
         }
+
         function setRobotMood(mood) {
             let color = "#00ffcc";
             if (mood === "thinking") color = "#d633ff";
             if (mood === "speaking") color = "#ffcc00";
+            if (mood === "happy") color = "#00ff66";
+            if (mood === "surprised") color = "#ff66cc";
             document.documentElement.style.setProperty("--current-led", color);
+
+            const robot = document.getElementById("miniRobotContainer");
+            if (robot) {
+                robot.classList.remove("mood-happy", "mood-thinking", "mood-surprised");
+                if (mood === "happy") robot.classList.add("mood-happy");
+                else if (mood === "thinking") robot.classList.add("mood-thinking");
+                else if (mood === "surprised") robot.classList.add("mood-surprised");
+            }
         }
+
+        function triggerRobotWave() {
+            const robot = document.getElementById("miniRobotContainer");
+            if (!robot) return;
+            if (robot.style.display === "none") {
+                isRobotActive = true;
+                robot.style.display = "flex";
+                clampRobotToViewport();
+                syncRobotShortcutUI();
+            }
+            robot.classList.remove("waving");
+            void robot.offsetWidth;
+            robot.classList.add("waving");
+            setRobotMood("happy");
+            speakSlowlyAndType("Selam! 👋");
+            setTimeout(() => {
+                robot.classList.remove("waving");
+                setRobotMood("normal");
+            }, 1850);
+        }
+
+        function triggerRobotJump() {
+            const robot = document.getElementById("miniRobotContainer");
+            if (!robot) return;
+            if (robot.style.display === "none") {
+                isRobotActive = true;
+                robot.style.display = "flex";
+                clampRobotToViewport();
+                syncRobotShortcutUI();
+            }
+            robot.classList.remove("jumping");
+            void robot.offsetWidth;
+            robot.classList.add("jumping");
+            setRobotMood("surprised");
+            speakSlowlyAndType("Hop! Zıpladım! 🚀");
+            setTimeout(() => {
+                robot.classList.remove("jumping");
+                setRobotMood("normal");
+            }, 800);
+        }
+
         function playIntroSequence() {
             const robotWrapper = document.getElementById("introRobotWrapper");
             const bubble = document.getElementById("introBubble");
             setRobotMood("speaking");
             setTimeout(() => { if (robotWrapper) robotWrapper.classList.add("arrived"); }, 150);
-            if (bubble) bubble.textContent = "Selam Reis! Bekle yapay zekayı çalıştırıyorum Reis.";
+            if (bubble) bubble.textContent = "Selam! Yapay zekayı hazırlıyorum.";
             if (introAutoTimer) clearTimeout(introAutoTimer);
             introAutoTimer = setTimeout(() => launchMainApp(), 2200);
         }
@@ -2762,10 +2903,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (isRobotDancing) return;
             const cleanText = String(text || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
             const elem = document.getElementById("robotBubble");
+            const robot = document.getElementById("miniRobotContainer");
             if (typingInterval) clearTimeout(typingInterval);
-            setRobotMood("speaking");
-            if (elem) elem.textContent = cleanText.slice(0, 120) || "Buradayım Reis.";
-            typingInterval = setTimeout(() => setRobotMood("normal"), 2200);
+            if (robot) robot.classList.add("talking");
+            document.documentElement.style.setProperty("--current-led", "#ffcc00");
+            if (elem) elem.textContent = cleanText.slice(0, 120) || "Buradayım.";
+            const talkMs = Math.min(4500, Math.max(1800, cleanText.length * 45));
+            typingInterval = setTimeout(() => {
+                if (robot) robot.classList.remove("talking");
+                setRobotMood("normal");
+            }, talkMs);
         }
         function toggleMiniRobot() {
             isRobotActive = !isRobotActive;
@@ -2791,7 +2938,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             closeRobotModal();
             openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
             selectedChatBase64Image = sentImage;
-            document.getElementById("userInput").value = promptText || "Bunu oyuna ekle Reis.";
+            document.getElementById("userInput").value = promptText || "Bunu oyuna ekle.";
             sendMsg(false);
         }
         function openTab(tabId, btn) {
@@ -2925,6 +3072,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const input = ensureChatInputReady(false);
             if (!input) return;
             const msg = isDirectImage ? "" : input.value.trim();
+            const lowMsg = msg.toLowerCase();
+            if (lowMsg.includes("selam")) triggerRobotWave();
+            if (lowMsg.includes("zıpla") || lowMsg.includes("zipla")) triggerRobotJump();
+
             const sentImage = selectedChatBase64Image;
             const extraImgs = selectedExtraChatImages.slice();
             if (!msg && !sentImage && !extraImgs.length) return;
@@ -2981,13 +3132,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             .catch(() => {
                 setRobotThinking(false);
                 const le = document.getElementById(loadingId);
-                if (le) le.innerText = "Buradayım Reis.";
+                if (le) le.innerText = "Buradayım.";
             });
         }
         function captureCamToGalleryAndChat() {
             const video = document.getElementById("webcam");
             if (!videoStream || !video.videoWidth || !video.videoHeight) {
-                document.getElementById("camStatus").innerText = "Önce kamerayı aç Reis.";
+                document.getElementById("camStatus").innerText = "Önce kamerayı aç.";
                 return;
             }
             const canvas = document.getElementById("camCanvas");
@@ -3008,7 +3159,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                         savedImages.push(data.url);
                         updateChatHeaderUI();
                     }
-                    document.getElementById("camStatus").innerText = "Kare galeriye ve sohbete eklendi Reis.";
+                    document.getElementById("camStatus").innerText = "Kare galeriye ve sohbete eklendi.";
                 }
             }).catch(() => {});
         }
@@ -3016,7 +3167,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const input = document.getElementById("camInput");
             const msg = isDirect ? "" : input.value.trim();
             input.value = "";
-            document.getElementById("camStatus").innerText = "Kameraya bakıyorum Reis... ⏳";
+            document.getElementById("camStatus").innerText = "Kameraya bakıyorum... ⏳";
 
             let imageData = null;
             const video = document.getElementById("webcam");
@@ -3049,7 +3200,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     loadChatList(false);
                 }
             }).catch(() => {});
-            document.getElementById("chatbox").innerHTML = "<div class='msg-bot'>Yeni sohbet açıldı Reis.</div>";
+            document.getElementById("chatbox").innerHTML = "<div class='msg-bot'>Yeni sohbet açıldı.</div>";
         }
         function startCam() {
             stopCam();
