@@ -140,7 +140,12 @@ def save_custom_knowledge(items, uid=None):
     return cleaned[-50:]
 
 
-def get_system_persona(coding_mode=False, custom_knowledge=None, user_profile=None):
+def get_system_persona(
+    coding_mode=False,
+    custom_knowledge=None,
+    user_profile=None,
+    response_mode=None,
+):
     now_str = datetime.now().strftime("%d.%m.%Y saat %H:%M")
     full_name = ""
     if isinstance(user_profile, dict):
@@ -203,6 +208,23 @@ def get_system_persona(coding_mode=False, custom_knowledge=None, user_profile=No
             " veya hata düzeltmesi sorulursa doğrudan düzeltilmiş tam kodu"
             " ```html ... ``` veya ``` dil ... ``` bloğunda ver. Cevapların kısa,"
             " net ve doğal olsun."
+        )
+
+    clean_mode = (response_mode or "").strip()
+    if clean_mode == "Öğretmen":
+        persona += (
+            " Seçili yanıt tarzı ÖĞRETMEN: Konuyu sabırla, adım adım ve basit"
+            " örneklerle açıkla, kanka samimiyetini koru."
+        )
+    elif clean_mode == "Beyin Fırtınası":
+        persona += (
+            " Seçili yanıt tarzı BEYİN FIRTINASI: Farklı, yaratıcı ve uygulanabilir"
+            " fikirler üret, kanka samimiyetini koru."
+        )
+    elif clean_mode == "Kısa Özet":
+        persona += (
+            " Seçili yanıt tarzı KISA ÖZET: Lafı uzatmadan en önemli noktaları"
+            " net ve öz ver."
         )
 
     if custom_knowledge:
@@ -444,6 +466,8 @@ def ask_ai_engine(
     saved_images=None,
     user_profile=None,
     extra_images=None,
+    response_mode=None,
+    audio_name=None,
 ):
     if not GROQ_API_KEYS:
         return (
@@ -459,6 +483,7 @@ def ask_ai_engine(
         coding_mode=coding_mode,
         custom_knowledge=custom_knowledge,
         user_profile=user_profile,
+        response_mode=response_mode,
     )
     history_list = user_sessions[user_id]
     messages = [{"role": "system", "content": persona}]
@@ -606,7 +631,8 @@ def ask_ai_engine(
     if not engine_pool:
         engine_pool = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 
-    text_p = prompt_text if prompt_text else "Naber?"
+    audio_suffix = f" [Eklenen ses dosyası: {audio_name}]" if audio_name else ""
+    text_p = (prompt_text if prompt_text else "Naber?") + audio_suffix
     if custom_knowledge:
         text_p = (
             f"{text_p}\n\n[Hatırlatma: Eklenen özel kurallara uy: "
@@ -688,6 +714,8 @@ def chat_endpoint():
     data = request.get_json(silent=True) or {}
     msg = (data.get("message") or "").strip()
     coding_mode = bool(data.get("coding_mode", False))
+    response_mode = str(data.get("response_mode") or "Kısa Özet").strip()
+    audio_name = str(data.get("audio_name") or "").strip()[:120]
     image_data = data.get("image")
     extra_images = data.get("extra_images") or []
     user_profile = data.get("user_profile") or session.get("user_profile")
@@ -698,6 +726,7 @@ def chat_endpoint():
         "user_profile": user_profile,
         "message": msg[:300],
         "coding_mode": coding_mode,
+        "response_mode": response_mode,
         "timestamp": datetime.now().isoformat(),
     })
 
@@ -724,6 +753,8 @@ def chat_endpoint():
         saved_images=saved_images,
         user_profile=user_profile,
         extra_images=extra_images,
+        response_mode=response_mode,
+        audio_name=audio_name,
     )
     elapsed_sec = round(time.time() - t0, 1)
 
@@ -914,6 +945,99 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             overflow-x: hidden;
             touch-action: manipulation;
             transition: background-color 0.45s cubic-bezier(0.22, 1, 0.36, 1), padding-bottom 0.15s ease;
+        }
+
+        .persona-bar {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            margin-bottom: 6px;
+        }
+        .persona-btn {
+            background: #222;
+            color: #e5e7eb;
+            border: 1px solid var(--main-yellow);
+            border-radius: 11px;
+            padding: 4px 9px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .persona-btn.active {
+            background: var(--main-yellow);
+            color: #000;
+        }
+        .quick-bar {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            margin-bottom: 6px;
+        }
+        .quick-chip {
+            background: #1a1a1a;
+            color: #f3f4f6;
+            border: 1px solid #555;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        .quick-chip:hover {
+            border-color: var(--main-yellow);
+        }
+        .placement-box {
+            display: none;
+            background: #1b2234;
+            border: 1.5px solid var(--main-yellow);
+            border-radius: 12px;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+        .placement-btns {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+        .placed-overlay-img {
+            display: none;
+            position: fixed;
+            z-index: 45000;
+            max-width: 120px;
+            max-height: 120px;
+            border-radius: 10px;
+            border: 2px solid var(--main-yellow);
+            box-shadow: 0 6px 18px rgba(0,0,0,0.65);
+        }
+        .cam-corner-overlay {
+            display: none;
+            position: fixed;
+            top: 76px;
+            right: 16px;
+            z-index: 46000;
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid #00ffcc;
+            border-radius: 10px;
+            padding: 4px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.7);
+        }
+        .cam-corner-overlay img {
+            width: 68px;
+            height: 68px;
+            object-fit: cover;
+            border-radius: 7px;
+            display: block;
+        }
+        .ai-disclaimer-footer {
+            text-align: center;
+            font-size: 11px;
+            color: #f3f4f6;
+            opacity: 0.88;
+            margin-top: 8px;
+            padding: 6px 8px;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 10px;
         }
 
         @keyframes uiFadeSlideUp {
@@ -1201,7 +1325,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         #chatbox {
             padding: 10px; background: rgba(30, 30, 30, 0.94); border-radius: 18px;
-            height: 44dvh; min-height: 115px; overflow-y: auto; margin-bottom: 6px;
+            height: 40dvh; min-height: 110px; overflow-y: auto; margin-bottom: 6px;
             border: 1px solid #333; box-shadow: inset 0 2px 8px rgba(0,0,0,0.5); transition: height 0.15s ease;
         }
         body.keyboard-open #chatbox { height: 20dvh; min-height: 90px; }
@@ -1446,6 +1570,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <body>
     <canvas id="matrixRainCanvas"></canvas>
     <div id="codingBurstOverlay"></div>
+    <img id="placedOverlayImg" class="placed-overlay-img" alt="Yerleştirilen görsel">
+    <div id="camCornerOverlay" class="cam-corner-overlay"><img id="camCornerOverlayImg" src="" alt="Kamera köşe görseli"></div>
 
     <div id="nameEntryPanelBackdrop">
         <div class="name-entry-card">
@@ -1501,6 +1627,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <div id="chatTab" class="tab-content active">
+        <div class="persona-bar">
+            <button type="button" class="persona-btn active" data-pmode="Kısa Özet" onclick="setResponseMode('Kısa Özet', this)">Kısa Özet</button>
+            <button type="button" class="persona-btn" data-pmode="Öğretmen" onclick="setResponseMode('Öğretmen', this)">Öğretmen</button>
+            <button type="button" class="persona-btn" data-pmode="Beyin Fırtınası" onclick="setResponseMode('Beyin Fırtınası', this)">Beyin Fırtınası</button>
+        </div>
+
+        <div class="quick-bar">
+            <button type="button" class="quick-chip" onclick="applyQuickPrompt('Bugün için net ve pratik bir gün planı çıkar.')">📅 Günü Planla</button>
+            <button type="button" class="quick-chip" onclick="applyQuickPrompt('Şu metni ana fikirleriyle kısaca özetle: ')">📝 Bunu Özetle</button>
+            <button type="button" class="quick-chip" onclick="applyQuickPrompt('Bu konuda farklı ve yaratıcı fikirler üret: ')">💡 Fikir Üret</button>
+        </div>
+
         <div class="controls">
             <select id="chatSelect" onchange="loadChat(this.value)">
                 <option value="">Sohbet Seç...</option>
@@ -1516,6 +1654,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
         </div>
 
+        <div id="placementBox" class="placement-box">
+            <div id="placementQuestionText" style="font-weight:700; color:var(--main-yellow);">Bu görseli nereye koymak istiyorsunuz?</div>
+            <div class="placement-btns">
+                <button type="button" class="btn-audio" onclick="placePendingImage('top-left')">Sol Üst</button>
+                <button type="button" class="btn-audio" onclick="placePendingImage('top-right')">Sağ Üst</button>
+                <button type="button" class="btn-audio" onclick="placePendingImage('bottom-left')">Sol Alt</button>
+                <button type="button" class="btn-audio" onclick="placePendingImage('bottom-right')">Sağ Alt</button>
+                <button type="button" class="btn-audio" onclick="placePendingImage('camera-corner')">Canlı Kamera Köşesi</button>
+                <button type="button" class="btn-audio" onclick="placePendingImage('chat')">Sohbete Koy</button>
+            </div>
+        </div>
+
         <div id="chatbox"></div>
 
         <div id="chatImagePreviewArea">
@@ -1527,9 +1677,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
         </div>
 
+        <div id="selectedAudioBadge" style="display:none; font-size:11px; color:var(--main-yellow); margin-bottom:4px;"></div>
+
         <div class="input-area">
             <input type="file" id="chatFileInput" accept="image/*,video/*" multiple style="display:none;" onchange="handleChatMediaSelect(event)">
-            <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Fotoğraf veya Video Yükle">📷</button>
+            <input type="file" id="chatAudioInput" accept="audio/*" style="display:none;" onchange="handleChatAudioSelect(event)">
+            <button class="btn-yellow" onclick="document.getElementById('chatFileInput').click()" title="Görsel veya Video Yükle">🖼️</button>
+            <button class="btn-yellow" onclick="document.getElementById('chatAudioInput').click()" title="Ses Dosyası Ekle">🎵</button>
             <input type="text" id="userInput" placeholder="Mesaj, 'selam', 'zıpla' veya 'Bunu oyuna ekle' yaz..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMsg(false); }">
             <button class="btn-yellow" onclick="startVoice('userInput')">🎙️</button>
             <button class="btn-yellow" onclick="sendMsg(false)">Gönder</button>
@@ -1568,6 +1722,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="btn-yellow" onclick="document.getElementById('fileInput').click()">📷 Galeriye Fotoğraf Yükle</button>
         </div>
         <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+
+    <div class="ai-disclaimer-footer">
+        Not: Yapay zeka yanıtları bazen hatalı veya eksik olabilir; önemli kararlarda bilgileri ayrıca kontrol edin.
     </div>
 
     <div id="codeRunnerModal" onclick="if(event.target===this) closeCodeRunner()">
@@ -1672,6 +1830,89 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <script>
+        let currentResponseMode = "Kısa Özet";
+        let pendingPlacementImage = null;
+        let selectedAudioFile = null;
+        let selectedAudioObjectUrl = null;
+
+        function setResponseMode(modeName, btnEl) {
+            currentResponseMode = modeName;
+            document.querySelectorAll(".persona-btn").forEach(b => b.classList.remove("active"));
+            if (btnEl) btnEl.classList.add("active");
+        }
+
+        function applyQuickPrompt(promptText) {
+            const inp = ensureChatInputReady(true);
+            if (!inp) return;
+            inp.value = promptText;
+        }
+
+        function openPlacementPromptForImage(dataUrl) {
+            pendingPlacementImage = dataUrl;
+            const box = document.getElementById("placementBox");
+            const q = document.getElementById("placementQuestionText");
+            if (q) q.innerText = "Bu görseli nereye koymak istiyorsunuz?";
+            if (box) box.style.display = "block";
+        }
+
+        function placePendingImage(spot) {
+            if (!pendingPlacementImage) return;
+            const imgSrc = pendingPlacementImage;
+            const box = document.getElementById("placementBox");
+            if (box) box.style.display = "none";
+
+            if (spot === "camera-corner") {
+                const camOverlay = document.getElementById("camCornerOverlay");
+                const camImg = document.getElementById("camCornerOverlayImg");
+                if (camImg) camImg.src = imgSrc;
+                if (camOverlay) camOverlay.style.display = "block";
+                openTab("camTab", document.querySelectorAll(".nav-tabs .tab-btn")[1]);
+                startCam();
+            } else if (spot === "chat") {
+                selectedChatBase64Image = imgSrc;
+                renderChatMediaPreview();
+            } else {
+                const placed = document.getElementById("placedOverlayImg");
+                if (placed) {
+                    placed.style.top = "";
+                    placed.style.bottom = "";
+                    placed.style.left = "";
+                    placed.style.right = "";
+                    if (spot === "top-left") { placed.style.top = "66px"; placed.style.left = "14px"; }
+                    if (spot === "top-right") { placed.style.top = "66px"; placed.style.right = "14px"; }
+                    if (spot === "bottom-left") { placed.style.bottom = "78px"; placed.style.left = "14px"; }
+                    if (spot === "bottom-right") { placed.style.bottom = "78px"; placed.style.right = "14px"; }
+                    placed.src = imgSrc;
+                    placed.style.display = "block";
+                }
+            }
+            pendingPlacementImage = null;
+        }
+
+        function handleChatAudioSelect(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            selectedAudioFile = file;
+            selectedAudioObjectUrl = URL.createObjectURL(file);
+            const badge = document.getElementById("selectedAudioBadge");
+            if (badge) {
+                badge.style.display = "block";
+                badge.innerText = "🎵 Seçilen ses: " + file.name;
+            }
+        }
+
+        function clearSelectedAudio() {
+            selectedAudioFile = null;
+            selectedAudioObjectUrl = null;
+            const inp = document.getElementById("chatAudioInput");
+            if (inp) inp.value = "";
+            const badge = document.getElementById("selectedAudioBadge");
+            if (badge) {
+                badge.style.display = "none";
+                badge.innerText = "";
+            }
+        }
+
         function speakTextById(elemId) {
             const el = document.getElementById(elemId);
             if (!el) return;
@@ -2123,6 +2364,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                             selectedChatBase64Image = collected[0];
                             selectedExtraChatImages = collected.slice(1);
                             renderChatMediaPreview();
+                            openPlacementPromptForImage(collected[0]);
                         }
                     });
                 } else {
@@ -2134,6 +2376,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                             selectedChatBase64Image = collected[0];
                             selectedExtraChatImages = collected.slice(1);
                             renderChatMediaPreview();
+                            openPlacementPromptForImage(collected[0]);
                         }
                     };
                     reader.readAsDataURL(file);
@@ -3019,12 +3262,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             result += escapeHtml(text.slice(lastIndex)).replace(/\n/g, "<br>");
             return result;
         }
-        function appendUserBubble(container, textVal, imgUrl = null) {
+        function appendUserBubble(container, textVal, imgUrl = null, audioSrc = null) {
             const div = document.createElement("div");
             div.className = "msg-user";
             div.innerHTML = `<b>Sen: </b><span>${escapeHtml(textVal || "")}</span>`;
             if (imgUrl) {
                 div.innerHTML += `<br><img src="${imgUrl}" style="max-width:180px;border-radius:10px;margin-top:6px;">`;
+            }
+            if (audioSrc) {
+                div.innerHTML += `<br><audio controls src="${audioSrc}" style="max-width:220px;margin-top:6px;"></audio>`;
             }
             container.appendChild(div);
         }
@@ -3043,7 +3289,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const chat = document.getElementById("chatbox");
             chat.innerHTML = "";
             chatHistory.forEach(h => {
-                if (h.sender === "user") appendUserBubble(chat, h.text, h.image_url || null);
+                if (h.sender === "user") appendUserBubble(chat, h.text, h.image_url || null, null);
                 else {
                     const durLabel = (typeof h.duration === "number") ? `⏱️ ${h.duration}s` : (h.duration ? `⏱️ ${h.duration}` : null);
                     appendBotBubble(chat, h.text, null, durLabel);
@@ -3078,12 +3324,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
             const sentImage = selectedChatBase64Image;
             const extraImgs = selectedExtraChatImages.slice();
-            if (!msg && !sentImage && !extraImgs.length) return;
+            const sentAudioName = selectedAudioFile ? selectedAudioFile.name : "";
+            const sentAudioSrc = selectedAudioObjectUrl || null;
+            if (!msg && !sentImage && !extraImgs.length && !sentAudioName) return;
             input.value = "";
             clearChatImage();
+            clearSelectedAudio();
 
             const chat = document.getElementById("chatbox");
-            appendUserBubble(chat, msg || "[Görsel Gönderildi]", sentImage || null);
+            const displayUserText = msg || (sentAudioName ? `[Ses: ${sentAudioName}]` : "[Görsel Gönderildi]");
+            appendUserBubble(chat, displayUserText, sentImage || null, sentAudioSrc);
 
             const loadingId = "load-" + Date.now();
             const loadDiv = document.createElement("div");
@@ -3100,6 +3350,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({
                     message: msg, chat_file: currentChatFile, coding_mode: isCodingMode,
+                    response_mode: currentResponseMode, audio_name: sentAudioName,
                     image: sentImage, extra_images: extraImgs, user_profile: currentUserProfile, client_uid: CLIENT_UID
                 })
             })
@@ -3117,7 +3368,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 if (Array.isArray(data.saved_images)) savedImages = data.saved_images;
                 updateChatHeaderUI();
 
-                chatHistory.push({sender: "user", text: msg || "[Görsel Gönderildi]", image_url: data.saved_image_url || null});
+                chatHistory.push({sender: "user", text: displayUserText, image_url: data.saved_image_url || null});
                 chatHistory.push({sender: "bot", text: reply, duration: secVal});
                 if (currentChatFile) saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
 
@@ -3180,7 +3431,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             apiFetch("/chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ message: msg, image: imageData, coding_mode: isCodingMode, user_profile: currentUserProfile, client_uid: CLIENT_UID })
+                body: JSON.stringify({ message: msg, image: imageData, coding_mode: isCodingMode, response_mode: currentResponseMode, user_profile: currentUserProfile, client_uid: CLIENT_UID })
             })
             .then(res => res.json())
             .then(data => {
@@ -3190,7 +3441,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function newChat() {
             chatHistory = []; savedImages = []; currentChatFile = null; currentChatTitle = "Yeni Sohbet";
-            clearChatImage(); updateChatHeaderUI();
+            clearChatImage(); clearSelectedAudio(); updateChatHeaderUI();
             apiFetch("/new_chat", { method: "POST" }).then(r => r.json()).then(data => {
                 if (data && data.chat_file) {
                     currentChatFile = data.chat_file;
