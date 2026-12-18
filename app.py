@@ -156,20 +156,13 @@ def get_system_persona(
         else ""
     )
     base_rules = (
-        f"Sen Muhammet Ali'nin en yakın mahalle kankası ve dostusun. Tarih:"
-        f" {now_str}.{user_line} Seni yapan ve geliştiren kişi Muhammed Ali'dir;"
-        " sana 'Seni kim yaptı?' veya benzeri bir soru sorulursa kesinlikle"
-        " OpenAI, Meta, Google veya başka bir şirket deme; 'Beni Muhammed Ali"
-        " yaptı' şeklinde cevap ver. KESİNLİKLE sadece Türkçe konuş. Asla"
-        ' İngilizce, asla resmi konuşma! Asla "canım", "bebeğim", "tatlım",'
-        ' "sevgilim", "hayatım" gibi laflar KULLANMA! Erkekçe, delikanlıca,'
-        " samimi tam mahalle kankası ağzıyla konuş. Sadece kullanıcının"
-        " söylediğini tekrarlama! Kullanıcının mesajını önce dikkatle çöz: yazım"
-        " hatalı, devrik, eksik veya 'şunu yap / onu değiştir / düzelt / bunu"
-        " oyuna ekle' gibi kısa ifadeler olsa bile sohbet geçmişindeki"
+        f"Sen yapay zeka asistanısın. Tarih: {now_str}.{user_line}"
+        " Seni yapan ve geliştiren kişi Muhammed Ali'dir; sana 'Seni kim yaptı?'"
+        " veya benzeri bir soru sorulursa 'Beni Muhammed Ali yaptı' şeklinde"
+        " cevap ver. Türkçe konuş. Kullanıcının mesajını önce dikkatle çöz:"
+        " yazım hatalı, devrik, eksik veya 'şunu yap / onu değiştir / düzelt /"
+        " bunu oyuna ekle' gibi kısa ifadeler olsa bile sohbet geçmişindeki"
         " konudan ne istediğini tam anla ve doğrudan amacına uygun yanıt ver."
-        " Anlamadığın yer olursa lafı gevelemeden neyi kastettiğini net"
-        " yakalayıp çözüm sun."
     )
     add_to_game_rule = (
         " Kullanıcı 'bunu oyuna ekle', 'şu hareketi ekle', 'yerde yuvarlanma /"
@@ -184,42 +177,40 @@ def get_system_persona(
         persona = (
             base_rules
             + add_to_game_rule
-            + " Şu an ÜSTÜN KODLAMA MODUNDASIN: Oyuncu kontrollü (WASD / yön"
-            " tuşları + mobil dokunmatik butonlar), kovalamaca/etkileşim"
-            " mekaniği olan, ışık/gölge/derinlik ve 3D sahne (Three.js CDN veya"
-            " detaylı 3D perspektif/derinlikli sahne) barındıran, tam ve"
-            " hatasız çalışan tek dosyalık kodlar üret. Asla sadece iki kare kutu,"
-            " düz çizgi veya sadece şerit kaydıran basit kod yazma. Yol"
-            " istendiğinde yol zemini, kenarlıklar, çevre objeleri, kamera"
-            " takibi ve hareketli karakter/araç/takipçi sistemini birlikte kur."
-            " Hata düzeltmesi veya geliştirme istendiğinde hatanın sebebini tek"
-            " cümlede net söyle ve doğrudan hatası giderilmiş, eksiksiz, çalışır"
-            " TAM KODU ```html ... ``` bloğu içinde ver. Kodu kesinlikle yarım"
-            " bırakma veya kesme."
+            + " Şu an KODLAMA MODUNDASIN: Oyuncu kontrollü (WASD / yön tuşları +"
+            " mobil dokunmatik butonlar), kovalamaca/etkileşim mekaniği olan,"
+            " ışık/gölge/derinlik ve 3D sahne (Three.js CDN veya detaylı 3D"
+            " perspektif/derinlikli sahne) barındıran, tam ve hatasız çalışan"
+            " tek dosyalık kodlar üret. Yol istendiğinde yol zemini,"
+            " kenarlıklar, çevre objeleri, kamera takibi ve hareketli"
+            " karakter/araç/takipçi sistemini birlikte kur. Hata düzeltmesi veya"
+            " geliştirme istendiğinde hatanın sebebini tek cümlede net söyle ve"
+            " doğrudan hatası giderilmiş, eksiksiz, çalışır TAM KODU ```html ..."
+            " ``` bloğu içinde ver."
         )
     else:
         persona = (
             base_rules
             + add_to_game_rule
             + " Kullanıcı fotoğraf veya videodan alınan kare gönderdiyse çok"
-            " dikkatli incele ve ne olduğunu kanka tarzında anlat. Kullanıcının"
-            " kısa veya bağlama bağlı mesajlarını önceki mesajlarla birleştirip"
-            " tam anlayarak cevapla. Kod istenirse, bir şey 'oyuna ekle' denirse"
+            " dikkatli incele ve ne olduğunu açıkça anlat. Kullanıcının kısa"
+            " veya bağlama bağlı mesajlarını önceki mesajlarla birleştirip tam"
+            " anlayarak cevapla. Kod istenirse, bir şey 'oyuna ekle' denirse"
             " veya hata düzeltmesi sorulursa doğrudan düzeltilmiş tam kodu"
             " ```html ... ``` veya ``` dil ... ``` bloğunda ver. Cevapların kısa,"
-            " net ve doğal olsun."
+            " net ve anlaşılır olsun."
         )
 
     clean_mode = (response_mode or "").strip()
     if clean_mode == "Öğretmen":
         persona += (
             " Seçili yanıt tarzı ÖĞRETMEN: Konuyu sabırla, adım adım ve basit"
-            " örneklerle açıkla, kanka samimiyetini koru."
+            " örneklerle açıkla."
         )
     elif clean_mode == "Beyin Fırtınası":
         persona += (
-            " Seçili yanıt tarzı BEYİN FIRTINASI: Farklı, yaratıcı ve uygulanabilir"
-            " fikirler üret, kanka samimiyetini koru."
+            " Seçili yanıt tarzı BEYİN FIRTINASI: Farklı, yaratıcı ve"
+            " uygulanabilir fikirler üret."
         )
     elif clean_mode == "Kısa Özet":
         persona += (
@@ -228,8 +219,7 @@ def get_system_persona(
         )
     elif clean_mode == "Normal":
         persona += (
-            " Seçili yanıt tarzı NORMAL: Doğal, dengeli ve anlaşılır kanka"
-            " tarzında yanıt ver."
+            " Seçili yanıt tarzı NORMAL: Doğal, dengeli ve anlaşılır yanıt ver."
         )
 
     if custom_knowledge:
@@ -238,8 +228,7 @@ def get_system_persona(
         )
         persona += (
             "\n\n[ZORUNLU ÖZEL TALİMATLAR & KALICI HAFIZA]\n"
-            "Muhammet Ali aşağıdaki kuralları ve bilgileri özellikle ekledi. Her"
-            " yanıtında bunları kesinlikle uygula:\n"
+            "Aşağıdaki kuralları ve bilgileri yanıtlarında uygula:\n"
             + formatted_items
         )
 
@@ -404,15 +393,31 @@ def make_default_title(user_msg, has_image=False):
     return "Yeni Sohbet"
 
 
-def save_chat_record(chat_file, title, messages_list, saved_images, uid=None):
+def save_chat_record(
+    chat_file, title, messages_list, saved_images, uid=None, pinned=None
+):
     chats_dir = _get_user_chats_dir(uid)
     safe_name = secure_filename(chat_file) or f"{uuid.uuid4().hex[:8]}.json"
     if not safe_name.endswith(".json"):
         safe_name += ".json"
     filepath = os.path.join(chats_dir, safe_name)
+
+    existing_pinned = False
+    if pinned is None and os.path.exists(filepath):
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                old_raw = json.load(f)
+            if isinstance(old_raw, dict):
+                existing_pinned = bool(old_raw.get("pinned", False))
+        except Exception:
+            existing_pinned = False
+
+    is_pinned = existing_pinned if pinned is None else bool(pinned)
     payload = {
         "title": title or "Yeni Sohbet",
+        "pinned": is_pinned,
         "updated_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "updated_ts": time.time(),
         "messages": messages_list,
         "saved_images": saved_images,
     }
@@ -425,15 +430,30 @@ def load_chat_record(chat_file, uid=None):
     chats_dir = _get_user_chats_dir(uid)
     safe_name = secure_filename(chat_file or "")
     if not safe_name:
-        return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+        return {
+            "title": "Yeni Sohbet",
+            "pinned": False,
+            "messages": [],
+            "saved_images": [],
+        }
     filepath = os.path.join(chats_dir, safe_name)
     if not os.path.exists(filepath):
-        return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+        return {
+            "title": "Yeni Sohbet",
+            "pinned": False,
+            "messages": [],
+            "saved_images": [],
+        }
     try:
         with open(filepath, "r", encoding="utf-8") as f:
             raw = json.load(f)
     except Exception:
-        return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+        return {
+            "title": "Yeni Sohbet",
+            "pinned": False,
+            "messages": [],
+            "saved_images": [],
+        }
 
     if isinstance(raw, list):
         first_user = next(
@@ -451,16 +471,23 @@ def load_chat_record(chat_file, uid=None):
         ]
         return {
             "title": make_default_title(first_user, bool(imgs)),
+            "pinned": False,
             "messages": raw,
             "saved_images": imgs,
         }
     if isinstance(raw, dict):
         return {
             "title": raw.get("title") or "Yeni Sohbet",
+            "pinned": bool(raw.get("pinned", False)),
             "messages": raw.get("messages") or [],
             "saved_images": raw.get("saved_images") or [],
         }
-    return {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+    return {
+        "title": "Yeni Sohbet",
+        "pinned": False,
+        "messages": [],
+        "saved_images": [],
+    }
 
 
 def ask_ai_engine(
@@ -637,7 +664,7 @@ def ask_ai_engine(
         engine_pool = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 
     audio_suffix = f" [Eklenen ses dosyası: {audio_name}]" if audio_name else ""
-    text_p = (prompt_text if prompt_text else "Naber?") + audio_suffix
+    text_p = (prompt_text if prompt_text else "Merhaba") + audio_suffix
     if custom_knowledge:
         text_p = (
             f"{text_p}\n\n[Hatırlatma: Eklenen özel kurallara uy: "
@@ -766,21 +793,35 @@ def chat_endpoint():
     user_sessions[uid].append({"sender": "user", "text": msg or "[Görsel Gönderildi]"})
     user_sessions[uid].append({"sender": "bot", "text": reply, "duration": elapsed_sec})
 
-    rec = load_chat_record(chat_file, uid) if chat_file else {"title": "Yeni Sohbet", "messages": [], "saved_images": []}
+    rec = load_chat_record(chat_file, uid) if chat_file else {
+        "title": "Yeni Sohbet",
+        "pinned": False,
+        "messages": [],
+        "saved_images": [],
+    }
     title = rec.get("title") or "Yeni Sohbet"
+    pinned = bool(rec.get("pinned", False))
     if title == "Yeni Sohbet" and (msg or saved_img_url):
         title = make_default_title(msg, bool(saved_img_url))
 
     messages_list = list(rec.get("messages") or [])
     messages_list.append({"sender": "user", "text": msg or "[Görsel Gönderildi]", "image_url": saved_img_url})
     messages_list.append({"sender": "bot", "text": reply, "duration": elapsed_sec})
-    saved_name = save_chat_record(chat_file or f"{uuid.uuid4().hex[:10]}.json", title, messages_list, saved_images, uid)
+    saved_name = save_chat_record(
+        chat_file or f"{uuid.uuid4().hex[:10]}.json",
+        title,
+        messages_list,
+        saved_images,
+        uid,
+        pinned=pinned,
+    )
 
     return jsonify({
         "response": reply,
         "duration": elapsed_sec,
         "chat_file": saved_name,
         "title": title,
+        "pinned": pinned,
         "saved_images": saved_images,
         "saved_image_url": saved_img_url,
     })
@@ -791,15 +832,23 @@ def get_chats_endpoint():
     uid = _get_uid()
     chats_dir = _get_user_chats_dir(uid)
     out = []
-    for fname in sorted(os.listdir(chats_dir), reverse=True):
+    for fname in os.listdir(chats_dir):
         if not fname.endswith(".json") or fname == "custom_knowledge.json":
             continue
+        fpath = os.path.join(chats_dir, fname)
         rec = load_chat_record(fname, uid)
+        mtime = os.path.getmtime(fpath) if os.path.exists(fpath) else 0
         out.append({
             "file": fname,
             "title": rec.get("title") or "Yeni Sohbet",
+            "pinned": bool(rec.get("pinned", False)),
+            "updated_at": mtime,
             "image_count": len(rec.get("saved_images") or []),
         })
+    out.sort(
+        key=lambda x: (1 if x.get("pinned") else 0, x.get("updated_at", 0)),
+        reverse=True,
+    )
     return jsonify(out)
 
 
@@ -814,8 +863,28 @@ def get_chat_endpoint(filename):
 def new_chat_endpoint():
     uid = _get_uid()
     fname = f"chat_{uuid.uuid4().hex[:10]}.json"
-    save_chat_record(fname, "Yeni Sohbet", [], [], uid)
-    return jsonify({"chat_file": fname, "title": "Yeni Sohbet"})
+    save_chat_record(fname, "Yeni Sohbet", [], [], uid, pinned=False)
+    return jsonify({"chat_file": fname, "title": "Yeni Sohbet", "pinned": False})
+
+
+@app.route("/pin_chat", methods=["POST"])
+def pin_chat_endpoint():
+    uid = _get_uid()
+    data = request.get_json(silent=True) or {}
+    fname = secure_filename(str(data.get("chat_file") or ""))
+    if not fname:
+        return jsonify({"success": False}), 400
+    rec = load_chat_record(fname, uid)
+    next_pinned = bool(data.get("pinned")) if "pinned" in data else (not bool(rec.get("pinned", False)))
+    save_chat_record(
+        fname,
+        rec.get("title") or "Yeni Sohbet",
+        rec.get("messages") or [],
+        rec.get("saved_images") or [],
+        uid,
+        pinned=next_pinned,
+    )
+    return jsonify({"success": True, "chat_file": fname, "pinned": next_pinned})
 
 
 @app.route("/rename_chat", methods=["POST"])
@@ -827,7 +896,14 @@ def rename_chat_endpoint():
     if not fname:
         return jsonify({"success": False}), 400
     rec = load_chat_record(fname, uid)
-    save_chat_record(fname, title, rec.get("messages") or [], rec.get("saved_images") or [], uid)
+    save_chat_record(
+        fname,
+        title,
+        rec.get("messages") or [],
+        rec.get("saved_images") or [],
+        uid,
+        pinned=bool(rec.get("pinned", False)),
+    )
     return jsonify({"success": True, "title": title})
 
 
@@ -852,10 +928,11 @@ def sync_chat_endpoint():
     data = request.get_json(silent=True) or {}
     fname = secure_filename(str(data.get("chat_file") or f"{uuid.uuid4().hex[:10]}.json"))
     title = str(data.get("title") or "Yeni Sohbet").strip()[:45]
+    pinned = bool(data.get("pinned", False))
     messages_list = data.get("messages") if isinstance(data.get("messages"), list) else []
     saved_images = data.get("saved_images") if isinstance(data.get("saved_images"), list) else []
-    saved_name = save_chat_record(fname, title, messages_list, saved_images, uid)
-    return jsonify({"success": True, "chat_file": saved_name})
+    saved_name = save_chat_record(fname, title, messages_list, saved_images, uid, pinned=pinned)
+    return jsonify({"success": True, "chat_file": saved_name, "pinned": pinned})
 
 
 @app.route("/upload", methods=["POST"])
@@ -989,72 +1066,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         .quick-chip:hover {
             border-color: var(--main-yellow);
-        }
-        .placement-box {
-            display: none;
-            background: #1b2234;
-            border: 1.5px solid var(--main-yellow);
-            border-radius: 12px;
-            padding: 8px 10px;
-            margin-bottom: 6px;
-            font-size: 12px;
-        }
-        .placement-btns {
-            display: flex;
-            gap: 5px;
-            flex-wrap: wrap;
-            margin-top: 6px;
-        }
-        .placed-overlay-img {
-            display: none;
-            position: fixed;
-            z-index: 45000;
-            max-width: 120px;
-            max-height: 120px;
-            border-radius: 10px;
-            border: 2px solid var(--main-yellow);
-            box-shadow: 0 6px 18px rgba(0,0,0,0.65);
-        }
-        .cam-corner-overlay {
-            display: none;
-            position: fixed;
-            top: 76px;
-            right: 16px;
-            z-index: 46000;
-            background: rgba(15, 23, 42, 0.9);
-            border: 2px solid #00ffcc;
-            border-radius: 10px;
-            padding: 4px;
-            box-shadow: 0 6px 18px rgba(0,0,0,0.7);
-        }
-        .cam-corner-overlay img {
-            width: 68px;
-            height: 68px;
-            object-fit: cover;
-            border-radius: 7px;
-            display: block;
-        }
-        .drawer-gallery-picker {
-            display: none;
-            background: #202020;
-            border: 1px solid var(--main-yellow);
-            border-radius: 12px;
-            padding: 8px;
-            margin-top: 4px;
-        }
-        .drawer-gallery-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 6px;
-            margin-top: 6px;
-        }
-        .drawer-gallery-thumb {
-            width: 100%;
-            height: 60px;
-            object-fit: cover;
-            border-radius: 8px;
-            border: 1px solid #444;
-            cursor: pointer;
         }
         .ai-disclaimer-footer {
             text-align: center;
@@ -1348,6 +1359,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .chat-title-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #141414; border: 1px solid #444; border-radius: 12px; padding: 5px 10px; margin-bottom: 6px; font-size: 12px; flex-wrap: wrap; }
         .chat-title-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
         .btn-rename { background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow); border-radius: 9px; padding: 3px 8px; cursor: pointer; font-size: 11px; font-weight: bold; white-space: nowrap; }
+        .btn-rename.pinned-active { background: var(--main-yellow); color: #000; }
+        body.coding-mode .btn-rename.pinned-active { background: #00ff66; color: #051108; border-color: #00ff66; }
 
         #chatbox {
             padding: 10px; background: rgba(30, 30, 30, 0.94); border-radius: 18px;
@@ -1425,9 +1438,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             border-color: rgba(0, 255, 102, 0.45); background: #0d2214; color: #b8ffd2;
         }
         .chat-list-item { background: #242424; border: 1px solid #3a3a3a; border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; animation: uiFadeSlideUp 0.22s ease; }
+        .chat-list-item.pinned-chat { border-color: #38bdf8; box-shadow: inset 3px 0 0 #38bdf8; }
         .chat-list-item.active-chat { border-color: var(--main-yellow); background: #2d2914; }
         .chat-list-title { flex: 1; font-weight: bold; font-size: 13px; cursor: pointer; word-break: break-word; text-align: left; }
         .chat-item-btns { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+        .btn-chat-item-pin {
+            background: #262626; color: #e5e7eb; border: 1px solid #666;
+            border-radius: 9px; padding: 4px 7px; font-size: 11px; font-weight: 800; cursor: pointer;
+        }
+        .btn-chat-item-pin.is-pinned {
+            background: #38bdf8; color: #06131c; border-color: #38bdf8;
+        }
         .btn-chat-item-rename {
             background: #2c2c2c; color: var(--main-yellow); border: 1px solid var(--main-yellow);
             border-radius: 9px; padding: 4px 7px; font-size: 11px; font-weight: 800; cursor: pointer;
@@ -1596,8 +1617,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <body>
     <canvas id="matrixRainCanvas"></canvas>
     <div id="codingBurstOverlay"></div>
-    <img id="placedOverlayImg" class="placed-overlay-img" alt="Yerleştirilen görsel">
-    <div id="camCornerOverlay" class="cam-corner-overlay"><img id="camCornerOverlayImg" src="" alt="Kamera köşe görseli"></div>
 
     <div id="nameEntryPanelBackdrop">
         <div class="name-entry-card">
@@ -1611,7 +1630,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <div id="introOverlay">
-        <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 85vw; font-size: 14px; padding: 12px 18px;">Selam! Yapay zekayı hazırlıyorum.</div>
+        <div class="robot-speech-bubble" id="introBubble" style="width: auto; max-width: 85vw; font-size: 14px; padding: 12px 18px;">Merhaba! Yapay zekayı hazırlıyorum.</div>
         <div id="introRobotWrapper">
             <div class="intro-row">
                 <div class="robot-full-body idle-anim" id="introRobotBody" style="transform: scale(1.25);">
@@ -1668,6 +1687,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <select id="chatSelect" onchange="loadChat(this.value)">
                 <option value="">Sohbet Seç...</option>
             </select>
+            <button type="button" class="btn-rename" id="btnPinCurrentChat" onclick="togglePinCurrentChat()">📌 Sabitle</button>
             <button class="btn-rename" onclick="renameCurrentChat()">✏️ Ad Ver</button>
         </div>
 
@@ -1675,19 +1695,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <span id="currentChatTitleLabel">Sohbet: Yeni Sohbet</span>
             <div class="chat-title-actions">
                 <button type="button" class="btn-rename" onclick="copyCurrentChatText()">📋 Kopyala</button>
+                <button type="button" class="btn-rename" onclick="downloadCurrentChatTxt()">📥 İndir</button>
                 <span id="savedImgCountLabel" style="font-size:11px; color:#aaa;">📷 0 görsel</span>
-            </div>
-        </div>
-
-        <div id="placementBox" class="placement-box">
-            <div id="placementQuestionText" style="font-weight:700; color:var(--main-yellow);">Bu görseli nereye koymak istiyorsunuz?</div>
-            <div class="placement-btns">
-                <button type="button" class="btn-audio" onclick="placePendingImage('top-left')">Sol Üst</button>
-                <button type="button" class="btn-audio" onclick="placePendingImage('top-right')">Sağ Üst</button>
-                <button type="button" class="btn-audio" onclick="placePendingImage('bottom-left')">Sol Alt</button>
-                <button type="button" class="btn-audio" onclick="placePendingImage('bottom-right')">Sağ Alt</button>
-                <button type="button" class="btn-audio" onclick="placePendingImage('camera-corner')">Canlı Kamera Köşesi</button>
-                <button type="button" class="btn-audio" onclick="placePendingImage('chat')">Sohbete Koy</button>
             </div>
         </div>
 
@@ -1759,6 +1768,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <strong id="runnerTitle" style="color:#00ff88; font-size:13px;">▶️ Kod Oynatıcı</strong>
                 <div style="display:flex; gap:5px; flex-wrap:wrap;">
                     <button type="button" class="btn-play-code" onclick="executeRunnerCode()">🔄 Oynat</button>
+                    <button type="button" class="btn-audio" onclick="loadSampleCanvasTemplate()">🎮 Örnek Sahne</button>
                     <button type="button" class="btn-audio" id="btnRunnerFullscreen" onclick="toggleRunnerFullscreen()">⛶ Tam Ekran</button>
                     <button type="button" class="btn-fix-code" id="btnFixCodeInRunner" onclick="fixRunnerCodeWithAI()">🔧 Hatayı Bul & Düzelt</button>
                     <button type="button" class="btn-audio" onclick="sendRunnerCodeToChat()">💬 Sohbete At</button>
@@ -1786,11 +1796,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
             <div id="drawerExtraMenu" class="drawer-extra-menu">
                 <button type="button" class="btn-yellow" onclick="newChat(); closeChatsDrawer();">+ Yeni Sohbet Başlat</button>
-                <button type="button" class="btn-yellow" onclick="toggleDrawerGalleryPicker()">🖼️ Galeri (Görsel Yerleştir)</button>
-                <div id="drawerGalleryPicker" class="drawer-gallery-picker">
-                    <div style="font-size:11px; color:#ddd;">Görsele dokun ve nereye koyacağını seç:</div>
-                    <div id="drawerGalleryGrid" class="drawer-gallery-grid"></div>
-                </div>
                 <div class="music-menu-row">
                     <button type="button" class="music-menu-btn" id="menuMusicToggleBtn" onclick="toggleBgMusic()">🎵 Sufle: Aç</button>
                     <button type="button" class="music-menu-btn" id="menuMusicNextBtn" onclick="nextBgTrack()">🎶 Sufle</button>
@@ -1817,7 +1822,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <div id="miniRobotContainer" style="display:none;" class="idle-anim">
-        <div class="robot-speech-bubble" id="robotBubble">Selam! Sürükle veya oynat. 🤖</div>
+        <div class="robot-speech-bubble" id="robotBubble">Hazırım! Sürükle veya oynat. 🤖</div>
         <div class="robot-full-body" id="robotFullBody">
             <div class="led-robot-head" id="robotHead">
                 <div class="led-eyes"><div class="led-eye"></div><div class="led-eye"></div></div>
@@ -1839,6 +1844,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button type="button" class="btn-robot-action" style="background:#00ff66; color:#000;" onclick="triggerRobotWave()">👋 Selam</button>
             <button type="button" class="btn-robot-action" style="background:#ff66cc; color:#000;" onclick="triggerRobotJump()">⬆️ Zıpla</button>
             <button type="button" class="btn-robot-action" id="btnRobotDanceSong" style="background:#ff9800; color:#000;" onclick="toggleRobotDanceAndSong()">💃 Dans & Şarkı</button>
+            <button type="button" class="btn-robot-action" id="btnRobotTempo" style="background:#38bdf8; color:#000;" onclick="cycleDanceTempo()">⚡ Hız: 1x</button>
             <button type="button" class="btn-robot-action" onclick="openRobotModal()">🤖 Soru</button>
             <button type="button" class="btn-robot-close" onclick="toggleMiniRobot()">✕</button>
         </div>
@@ -1865,50 +1871,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <script>
         let currentResponseMode = "Normal";
-        let pendingPlacementImage = null;
         let selectedAudioFile = null;
         let selectedAudioObjectUrl = null;
-        const PLACEMENT_STORE_KEY = "ma_ai_placed_items_v1";
-
-        function savePlacedItemState(key, val) {
-            try {
-                const raw = localStorage.getItem(PLACEMENT_STORE_KEY);
-                const cur = raw ? JSON.parse(raw) : {};
-                cur[key] = val;
-                localStorage.setItem(PLACEMENT_STORE_KEY, JSON.stringify(cur));
-            } catch (_) {}
-        }
-
-        function restorePlacedItemsFromStore() {
-            try {
-                const raw = localStorage.getItem(PLACEMENT_STORE_KEY);
-                const cur = raw ? JSON.parse(raw) : {};
-                if (cur && cur.fixedImg && cur.fixedSpot) {
-                    applyFixedPlacementStyle(cur.fixedImg, cur.fixedSpot);
-                }
-                if (cur && cur.camCornerImg) {
-                    const camOverlay = document.getElementById("camCornerOverlay");
-                    const camImg = document.getElementById("camCornerOverlayImg");
-                    if (camImg) camImg.src = cur.camCornerImg;
-                    if (camOverlay) camOverlay.style.display = "block";
-                }
-            } catch (_) {}
-        }
-
-        function applyFixedPlacementStyle(imgSrc, spot) {
-            const placed = document.getElementById("placedOverlayImg");
-            if (!placed) return;
-            placed.style.top = "";
-            placed.style.bottom = "";
-            placed.style.left = "";
-            placed.style.right = "";
-            if (spot === "top-left") { placed.style.top = "66px"; placed.style.left = "14px"; }
-            if (spot === "top-right") { placed.style.top = "66px"; placed.style.right = "14px"; }
-            if (spot === "bottom-left") { placed.style.bottom = "78px"; placed.style.left = "14px"; }
-            if (spot === "bottom-right") { placed.style.bottom = "78px"; placed.style.right = "14px"; }
-            placed.src = imgSrc;
-            placed.style.display = "block";
-        }
+        let danceTempoMultiplier = 1;
 
         function setResponseMode(modeName, btnEl) {
             currentResponseMode = modeName;
@@ -1922,69 +1887,65 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             inp.value = promptText;
         }
 
-        function openPlacementPromptForImage(dataUrl) {
-            pendingPlacementImage = dataUrl;
-            const box = document.getElementById("placementBox");
-            const q = document.getElementById("placementQuestionText");
-            if (q) q.innerText = "Bu görseli nereye koymak istiyorsunuz?";
-            if (box) box.style.display = "block";
+        function downloadCurrentChatTxt() {
+            if (!chatHistory || !chatHistory.length) return;
+            const lines = chatHistory.map(m => `${m.sender === "user" ? "Kullanıcı" : "MUHAMMED ALİ AI"}: ${String(m.text || "").replace(/<br>/g, "\n")}`);
+            const content = `Başlık: ${currentChatTitle}\nTarih: ${new Date().toLocaleString("tr-TR")}\n\n` + lines.join("\n\n");
+            const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${(currentChatTitle || "sohbet").replace(/[^a-zA-Z0-9_-]+/g, "_")}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
-        function placePendingImage(spot) {
-            if (!pendingPlacementImage) return;
-            const imgSrc = pendingPlacementImage;
-            const box = document.getElementById("placementBox");
-            if (box) box.style.display = "none";
-
-            if (spot === "camera-corner") {
-                const camOverlay = document.getElementById("camCornerOverlay");
-                const camImg = document.getElementById("camCornerOverlayImg");
-                if (camImg) camImg.src = imgSrc;
-                if (camOverlay) camOverlay.style.display = "block";
-                savePlacedItemState("camCornerImg", imgSrc);
-                openTab("camTab", document.querySelectorAll(".nav-tabs .tab-btn")[1]);
-                startCam();
-            } else if (spot === "chat") {
-                selectedChatBase64Image = imgSrc;
-                renderChatMediaPreview();
-            } else {
-                applyFixedPlacementStyle(imgSrc, spot);
-                savePlacedItemState("fixedImg", imgSrc);
-                savePlacedItemState("fixedSpot", spot);
-            }
-            pendingPlacementImage = null;
+        function regenerateLastBotResponse() {
+            const lastUser = [...chatHistory].reverse().find(m => m.sender === "user");
+            const promptToRetry = lastUser && lastUser.text && lastUser.text !== "[Görsel Gönderildi]"
+                ? lastUser.text
+                : "Önceki yanıtı geliştirerek tekrar anlat.";
+            const inp = ensureChatInputReady(true);
+            if (inp) inp.value = promptToRetry;
+            sendMsg(false);
         }
 
-        function toggleDrawerGalleryPicker() {
-            const picker = document.getElementById("drawerGalleryPicker");
-            const grid = document.getElementById("drawerGalleryGrid");
-            if (!picker || !grid) return;
-            const willOpen = picker.style.display !== "block";
-            picker.style.display = willOpen ? "block" : "none";
-            if (!willOpen) return;
-
-            grid.innerHTML = "<div style='font-size:11px; color:#aaa;'>Yükleniyor...</div>";
-            apiFetch("/get_gallery").then(r => r.json()).then(files => {
-                grid.innerHTML = "";
-                if (!Array.isArray(files) || !files.length) {
-                    grid.innerHTML = "<div style='font-size:11px; color:#aaa;'>Galeride görsel yok.</div>";
-                    return;
-                }
-                files.forEach(fn => {
-                    const url = `/uploads/${encodeURIComponent(fn)}?client_uid=${encodeURIComponent(CLIENT_UID)}`;
-                    const img = document.createElement("img");
-                    img.src = url;
-                    img.className = "drawer-gallery-thumb";
-                    img.onclick = () => {
-                        closeChatsDrawer();
-                        openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
-                        openPlacementPromptForImage(url);
-                    };
-                    grid.appendChild(img);
-                });
-            }).catch(() => {
-                grid.innerHTML = "<div style='font-size:11px; color:#f87171;'>Galeri açılamadı.</div>";
-            });
+        function loadSampleCanvasTemplate() {
+            const editor = document.getElementById("runnerCodeEditor");
+            if (!editor) return;
+            editor.value = `<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  body { margin:0; background:#0b101b; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; }
+  canvas { background:#131c2e; border:2px solid #00ff88; border-radius:12px; max-width:95vw; }
+</style>
+</head>
+<body>
+<canvas id="c" width="540" height="300"></canvas>
+<script>
+const c = document.getElementById("c"), ctx = c.getContext("2d");
+let t = 0;
+function draw() {
+  t += 0.04;
+  ctx.clearRect(0, 0, c.width, c.height);
+  const x = c.width / 2 + Math.cos(t) * 140;
+  const y = c.height / 2 + Math.sin(t * 2) * 55;
+  ctx.fillStyle = "#00ff88";
+  ctx.beginPath();
+  ctx.arc(x, y, 22, 0, Math.PI * 2);
+  ctx.fill();
+  requestAnimationFrame(draw);
+}
+draw();
+<\/script>
+</body>
+</html>`;
+            executeRunnerCode();
         }
 
         function handleChatAudioSelect(event) {
@@ -2073,6 +2034,32 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         let danceSongTimer = null;
         let danceStepIdx = 0;
 
+        function restartDanceIntervalIfNeeded() {
+            if (danceSongTimer) {
+                clearInterval(danceSongTimer);
+                danceSongTimer = null;
+            }
+            if (!isRobotDancing) return;
+            const runBeat = () => {
+                if (!isRobotDancing) return;
+                const item = DANCE_SONG_NOTES[danceStepIdx % DANCE_SONG_NOTES.length];
+                playToneStep(item.freq, 0.22 / danceTempoMultiplier, "square");
+                setRobotMood(danceStepIdx % 2 === 0 ? "speaking" : "thinking");
+                const bubble = document.getElementById("robotBubble");
+                if (bubble) bubble.textContent = item.lyric;
+                danceStepIdx++;
+            };
+            runBeat();
+            danceSongTimer = setInterval(runBeat, Math.max(150, Math.round(320 / danceTempoMultiplier)));
+        }
+
+        function cycleDanceTempo() {
+            danceTempoMultiplier = danceTempoMultiplier === 1 ? 1.5 : (danceTempoMultiplier === 1.5 ? 2 : 1);
+            const btn = document.getElementById("btnRobotTempo");
+            if (btn) btn.innerText = `⚡ Hız: ${danceTempoMultiplier}x`;
+            if (isRobotDancing) restartDanceIntervalIfNeeded();
+        }
+
         function stopRobotDanceAndSong() {
             isRobotDancing = false;
             if (danceSongTimer) {
@@ -2105,18 +2092,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             danceStepIdx = 0;
             if (robot) robot.classList.add("dancing");
             if (btn) btn.innerText = "⏹️ Durdur";
-
-            const runBeat = () => {
-                if (!isRobotDancing) return;
-                const item = DANCE_SONG_NOTES[danceStepIdx % DANCE_SONG_NOTES.length];
-                playToneStep(item.freq, 0.24, "square");
-                setRobotMood(danceStepIdx % 2 === 0 ? "speaking" : "thinking");
-                const bubble = document.getElementById("robotBubble");
-                if (bubble) bubble.textContent = item.lyric;
-                danceStepIdx++;
-            };
-            runBeat();
-            danceSongTimer = setInterval(runBeat, 320);
+            restartDanceIntervalIfNeeded();
         }
 
         function triggerCodingModeShockAnimation() {
@@ -2462,7 +2438,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                             selectedChatBase64Image = collected[0];
                             selectedExtraChatImages = collected.slice(1);
                             renderChatMediaPreview();
-                            openPlacementPromptForImage(collected[0]);
                         }
                     });
                 } else {
@@ -2474,7 +2449,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                             selectedChatBase64Image = collected[0];
                             selectedExtraChatImages = collected.slice(1);
                             renderChatMediaPreview();
-                            openPlacementPromptForImage(collected[0]);
                         }
                     };
                     reader.readAsDataURL(file);
@@ -2599,26 +2573,41 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         function writeLocalChatsMap(mapObj) {
             try { localStorage.setItem(LOCAL_CHATS_STORE_KEY, JSON.stringify(mapObj || {})); } catch (_) {}
         }
-        function saveChatToLocalStore(fileName, title, messagesList, savedImgsList) {
+        function saveChatToLocalStore(fileName, title, messagesList, savedImgsList, pinnedVal = null) {
             if (!fileName) return;
             const mapObj = readLocalChatsMap();
+            const prev = mapObj[fileName] || {};
+            const finalPinned = (pinnedVal === null || pinnedVal === undefined) ? Boolean(prev.pinned) : Boolean(pinnedVal);
             mapObj[fileName] = {
-                file: fileName, title: title || "Yeni Sohbet", updated_at: Date.now(),
-                messages: Array.isArray(messagesList) ? messagesList : [],
-                saved_images: Array.isArray(savedImgsList) ? savedImgsList : []
+                file: fileName,
+                title: title || prev.title || "Yeni Sohbet",
+                pinned: finalPinned,
+                updated_at: Date.now(),
+                messages: Array.isArray(messagesList) ? messagesList : (prev.messages || []),
+                saved_images: Array.isArray(savedImgsList) ? savedImgsList : (prev.saved_images || [])
             };
             writeLocalChatsMap(mapObj);
             try { localStorage.setItem(LOCAL_ACTIVE_CHAT_KEY, fileName); } catch (_) {}
         }
+        function sortChatsPinnedFirst(items) {
+            return (Array.isArray(items) ? items.slice() : []).sort((a, b) => {
+                const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+                if (pinDiff !== 0) return pinDiff;
+                return (b.updated_at || 0) - (a.updated_at || 0);
+            });
+        }
         function buildChatsListFromLocal() {
             const mapObj = readLocalChatsMap();
-            return Object.values(mapObj)
+            const list = Object.values(mapObj)
                 .filter(item => item && item.file)
-                .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))
                 .map(item => ({
-                    file: item.file, title: item.title || "Yeni Sohbet",
+                    file: item.file,
+                    title: item.title || "Yeni Sohbet",
+                    pinned: Boolean(item.pinned),
+                    updated_at: item.updated_at || 0,
                     image_count: Array.isArray(item.saved_images) ? item.saved_images.length : 0
                 }));
+            return sortChatsPinnedFirst(list);
         }
         function syncLocalChatsToServerIfNeeded(serverItems) {
             const localMap = readLocalChatsMap();
@@ -2631,8 +2620,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                         method: "POST",
                         headers: {"Content-Type": "application/json"},
                         body: JSON.stringify({
-                            chat_file: fname, title: rec.title || "Yeni Sohbet",
-                            messages: rec.messages, saved_images: rec.saved_images || [], client_uid: CLIENT_UID
+                            chat_file: fname,
+                            title: rec.title || "Yeni Sohbet",
+                            pinned: Boolean(rec.pinned),
+                            messages: rec.messages,
+                            saved_images: rec.saved_images || [],
+                            client_uid: CLIENT_UID
                         })
                     }).catch(() => {});
                 }
@@ -2838,7 +2831,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             sendMsg(false);
         }
 
-        let chatHistory = [], savedImages = [], currentChatFile = null, currentChatTitle = "Yeni Sohbet", chatsMeta = [];
+        let chatHistory = [], savedImages = [], currentChatFile = null, currentChatTitle = "Yeni Sohbet", currentChatPinned = false, chatsMeta = [];
         let facingMode = "user", videoStream = null, isCodingMode = false, isRobotActive = true;
         let typingInterval = null, selectedChatBase64Image = null, selectedExtraChatImages = [], selectedRobotBase64Image = null;
         let robotPosX = 12, robotPosY = Math.max(80, window.innerHeight - 190), walkDirection = 1, walkTimer = null, matrixInterval = null, introAutoTimer = null;
@@ -2929,7 +2922,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             syncRobotShortcutUI();
             syncMusicButtonsUI();
             syncDrawerExtraMenuUI();
-            restorePlacedItemsFromStore();
             setupRobotDrag();
             updateFullscreenButtonLabel();
             syncViewportForKeyboard();
@@ -2995,9 +2987,73 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             }
         }
         function updateChatHeaderUI() {
-            document.getElementById("currentChatTitleLabel").innerText = "Sohbet: " + currentChatTitle;
+            const pinPrefix = currentChatPinned ? "📌 " : "";
+            document.getElementById("currentChatTitleLabel").innerText = "Sohbet: " + pinPrefix + currentChatTitle;
             document.getElementById("savedImgCountLabel").innerText = "📷 " + savedImages.length + " görsel";
+            const pinBtn = document.getElementById("btnPinCurrentChat");
+            if (pinBtn) {
+                pinBtn.classList.toggle("pinned-active", Boolean(currentChatPinned));
+                pinBtn.innerText = currentChatPinned ? "📍 Sabitli" : "📌 Sabitle";
+            }
             ensureChatInputReady(false);
+        }
+        function togglePinSpecificChat(targetFile) {
+            if (!targetFile) return;
+            const existingMeta = chatsMeta.find(it => it.file === targetFile);
+            const localRec = readLocalChatsMap()[targetFile];
+            const currentFlag = (targetFile === currentChatFile)
+                ? Boolean(currentChatPinned)
+                : Boolean(existingMeta ? existingMeta.pinned : (localRec ? localRec.pinned : false));
+            const nextPinned = !currentFlag;
+
+            if (targetFile === currentChatFile) {
+                currentChatPinned = nextPinned;
+                updateChatHeaderUI();
+                saveChatToLocalStore(targetFile, currentChatTitle, chatHistory, savedImages, nextPinned);
+            } else {
+                saveChatToLocalStore(
+                    targetFile,
+                    (existingMeta && existingMeta.title) || (localRec && localRec.title) || "Yeni Sohbet",
+                    (localRec && localRec.messages) || [],
+                    (localRec && localRec.saved_images) || [],
+                    nextPinned
+                );
+            }
+
+            chatsMeta = sortChatsPinnedFirst(
+                chatsMeta.map(it => it.file === targetFile ? Object.assign({}, it, { pinned: nextPinned, updated_at: Date.now() }) : it)
+            );
+            applyChatsSelectAndAutoOpen(chatsMeta, false);
+            renderDrawerChats();
+
+            apiFetch("/pin_chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ chat_file: targetFile, pinned: nextPinned, client_uid: CLIENT_UID })
+            }).catch(() => {});
+        }
+        function togglePinCurrentChat() {
+            if (!currentChatFile) {
+                const fname = `chat_${Date.now().toString(36)}.json`;
+                currentChatFile = fname;
+                currentChatTitle = "Yeni Sohbet";
+                currentChatPinned = true;
+                saveChatToLocalStore(fname, currentChatTitle, chatHistory, savedImages, true);
+                chatsMeta = sortChatsPinnedFirst([
+                    { file: fname, title: currentChatTitle, pinned: true, updated_at: Date.now(), image_count: savedImages.length },
+                    ...chatsMeta
+                ]);
+                applyChatsSelectAndAutoOpen(chatsMeta, false);
+                updateChatHeaderUI();
+                renderDrawerChats();
+                apiFetch("/pin_chat", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({ chat_file: fname, pinned: true, client_uid: CLIENT_UID })
+                }).catch(() => {});
+                return;
+            }
+            togglePinSpecificChat(currentChatFile);
         }
         function copyCurrentChatText() {
             if (!chatHistory || !chatHistory.length) return;
@@ -3019,6 +3075,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (currentChatFile === targetFile) {
                 currentChatFile = chatsMeta.length ? chatsMeta[0].file : null;
                 currentChatTitle = chatsMeta.length ? chatsMeta[0].title : "Yeni Sohbet";
+                currentChatPinned = chatsMeta.length ? Boolean(chatsMeta[0].pinned) : false;
                 chatHistory = [];
                 savedImages = [];
                 updateChatHeaderUI();
@@ -3047,23 +3104,35 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const box = document.getElementById("drawerChatsList");
             const q = (document.getElementById("chatSearchInput")?.value || "").trim().toLowerCase();
             box.innerHTML = "";
+            const sorted = sortChatsPinnedFirst(chatsMeta);
             const filtered = q
-                ? chatsMeta.filter(it => (it.title || "").toLowerCase().includes(q) || (it.file || "").toLowerCase().includes(q))
-                : chatsMeta;
+                ? sorted.filter(it => (it.title || "").toLowerCase().includes(q) || (it.file || "").toLowerCase().includes(q))
+                : sorted;
             if (!filtered.length) {
                 box.innerHTML = "<div style='color:#aaa; font-size:13px;'>Eşleşen sohbet yok.</div>";
                 return;
             }
             filtered.forEach(item => {
+                const isPinned = Boolean(item.pinned);
                 const div = document.createElement("div");
-                div.className = "chat-list-item " + (item.file === currentChatFile ? "active-chat" : "");
+                div.className = "chat-list-item" + (isPinned ? " pinned-chat" : "") + (item.file === currentChatFile ? " active-chat" : "");
                 const titleDiv = document.createElement("div");
                 titleDiv.className = "chat-list-title";
-                titleDiv.innerText = item.title || "Yeni Sohbet";
+                titleDiv.innerText = (isPinned ? "📌 " : "") + (item.title || "Yeni Sohbet");
                 titleDiv.onclick = () => { loadChat(item.file); closeChatsDrawer(); };
 
                 const btnsWrap = document.createElement("div");
                 btnsWrap.className = "chat-item-btns";
+
+                const pinBtn = document.createElement("button");
+                pinBtn.type = "button";
+                pinBtn.className = "btn-chat-item-pin" + (isPinned ? " is-pinned" : "");
+                pinBtn.title = isPinned ? "Sabitlemeyi Kaldır" : "Sohbeti Sabitle";
+                pinBtn.innerText = isPinned ? "📍" : "📌";
+                pinBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    togglePinSpecificChat(item.file);
+                };
 
                 const renameBtn = document.createElement("button");
                 renameBtn.type = "button";
@@ -3083,6 +3152,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     deleteSpecificChat(item.file);
                 };
 
+                btnsWrap.appendChild(pinBtn);
                 btnsWrap.appendChild(renameBtn);
                 btnsWrap.appendChild(delBtn);
                 div.appendChild(titleDiv);
@@ -3095,11 +3165,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const nextTitle = prompt("Sohbete yeni ad ver:", fallbackTitle);
             if (!nextTitle || !nextTitle.trim()) return;
             const cleanTitle = nextTitle.trim().slice(0, 45);
+            const existingMeta = chatsMeta.find(it => it.file === targetFile);
+            const pinFlag = (targetFile === currentChatFile) ? Boolean(currentChatPinned) : Boolean(existingMeta && existingMeta.pinned);
 
             if (targetFile === currentChatFile) {
                 currentChatTitle = cleanTitle;
                 updateChatHeaderUI();
-                saveChatToLocalStore(targetFile, cleanTitle, chatHistory, savedImages);
+                saveChatToLocalStore(targetFile, cleanTitle, chatHistory, savedImages, pinFlag);
             } else {
                 const localMap = readLocalChatsMap();
                 if (localMap[targetFile]) {
@@ -3107,13 +3179,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                     writeLocalChatsMap(localMap);
                 }
             }
-            chatsMeta = chatsMeta.map(it => it.file === targetFile ? Object.assign({}, it, { title: cleanTitle }) : it);
+            chatsMeta = sortChatsPinnedFirst(
+                chatsMeta.map(it => it.file === targetFile ? Object.assign({}, it, { title: cleanTitle }) : it)
+            );
             applyChatsSelectAndAutoOpen(chatsMeta, false);
             renderDrawerChats();
 
             apiFetch("/rename_chat", {
                 method: "POST", headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({ chat_file: targetFile, title: cleanTitle, client_uid: CLIENT_UID })
+                body: JSON.stringify({ chat_file: targetFile, title: cleanTitle, pinned: pinFlag, client_uid: CLIENT_UID })
             }).catch(() => {});
         }
         function renameCurrentChat() {
@@ -3157,7 +3231,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             void robot.offsetWidth;
             robot.classList.add("waving");
             setRobotMood("happy");
-            speakSlowlyAndType("Selam! 👋");
+            speakSlowlyAndType("Merhaba! 👋");
             setTimeout(() => {
                 robot.classList.remove("waving");
                 setRobotMood("normal");
@@ -3189,7 +3263,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const bubble = document.getElementById("introBubble");
             setRobotMood("speaking");
             setTimeout(() => { if (robotWrapper) robotWrapper.classList.add("arrived"); }, 150);
-            if (bubble) bubble.textContent = "Selam! Yapay zekayı hazırlıyorum.";
+            if (bubble) bubble.textContent = "Merhaba! Yapay zekayı hazırlıyorum.";
             if (introAutoTimer) clearTimeout(introAutoTimer);
             introAutoTimer = setTimeout(() => launchMainApp(), 2200);
         }
@@ -3292,12 +3366,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (tabId === "chatTab") ensureChatInputReady(false);
         }
         function applyChatsSelectAndAutoOpen(listItems, autoOpenLatest) {
-            chatsMeta = Array.isArray(listItems) ? listItems : [];
+            chatsMeta = sortChatsPinnedFirst(Array.isArray(listItems) ? listItems : []);
             const s = document.getElementById("chatSelect");
             s.innerHTML = '<option value="">Sohbet Seç...</option>';
             chatsMeta.forEach(f => {
                 const selected = (f.file === currentChatFile) ? "selected" : "";
-                s.innerHTML += `<option value="${escapeHtml(f.file)}" ${selected}>${escapeHtml(f.title)}</option>`;
+                const prefix = f.pinned ? "📌 " : "";
+                s.innerHTML += `<option value="${escapeHtml(f.file)}" ${selected}>${escapeHtml(prefix + f.title)}</option>`;
             });
             if (autoOpenLatest && chatsMeta.length > 0) {
                 const targetFile = (currentChatFile && chatsMeta.some(x => x.file === currentChatFile)) ? currentChatFile : chatsMeta[0].file;
@@ -3314,8 +3389,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 syncLocalChatsToServerIfNeeded(serverList);
                 const mergedMap = new Map();
                 serverList.forEach(it => mergedMap.set(it.file, it));
-                localList.forEach(it => { if (!mergedMap.has(it.file)) mergedMap.set(it.file, it); });
-                const merged = Array.from(mergedMap.values());
+                localList.forEach(it => {
+                    const prev = mergedMap.get(it.file);
+                    if (!prev) {
+                        mergedMap.set(it.file, it);
+                    } else {
+                        mergedMap.set(it.file, Object.assign({}, prev, {
+                            pinned: Boolean(prev.pinned || it.pinned),
+                            updated_at: Math.max(prev.updated_at || 0, it.updated_at || 0)
+                        }));
+                    }
+                });
+                const merged = sortChatsPinnedFirst(Array.from(mergedMap.values()));
                 if (merged.length > 0) applyChatsSelectAndAutoOpen(merged, autoOpenLatest && !localList.length);
             }).catch(() => {});
         }
@@ -3324,20 +3409,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             currentChatFile = filename;
             try { localStorage.setItem(LOCAL_ACTIVE_CHAT_KEY, filename); } catch (_) {}
             const localRec = readLocalChatsMap()[filename];
-            if (localRec && Array.isArray(localRec.messages) && localRec.messages.length) {
-                chatHistory = localRec.messages.slice();
-                savedImages = Array.isArray(localRec.saved_images) ? localRec.saved_images.slice() : [];
+            if (localRec) {
                 currentChatTitle = localRec.title || filename;
+                currentChatPinned = Boolean(localRec.pinned);
+                if (Array.isArray(localRec.messages) && localRec.messages.length) {
+                    chatHistory = localRec.messages.slice();
+                    savedImages = Array.isArray(localRec.saved_images) ? localRec.saved_images.slice() : [];
+                }
                 updateChatHeaderUI();
                 renderChat();
             }
             apiFetch("/get_chat/" + encodeURIComponent(filename)).then(r => r.json()).then(data => {
                 const srvMsgs = Array.isArray(data.messages) ? data.messages : [];
+                currentChatPinned = Boolean(data.pinned !== undefined ? data.pinned : (localRec ? localRec.pinned : false));
                 if (srvMsgs.length > 0) {
                     chatHistory = srvMsgs;
                     savedImages = Array.isArray(data.saved_images) ? data.saved_images : [];
                     currentChatTitle = data.title || filename;
-                    saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
+                    saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages, currentChatPinned);
                 }
                 updateChatHeaderUI();
                 renderChat();
@@ -3381,7 +3470,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (durationText) {
                 div.innerHTML += `<span class="timer-badge">${escapeHtml(durationText)}</span>`;
             }
-            div.innerHTML += `<div class="audio-controls"><button type="button" class="btn-audio" onclick="speakTextById('${id}')">🔊 Oku</button><button type="button" class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button><button type="button" class="btn-audio" onclick="copyTextById('${id}')">📋 Kopyala</button></div>`;
+            div.innerHTML += `<div class="audio-controls"><button type="button" class="btn-audio" onclick="speakTextById('${id}')">🔊 Oku</button><button type="button" class="btn-audio" onclick="stopSpeech()">⏹️ Durdur</button><button type="button" class="btn-audio" onclick="copyTextById('${id}')">📋 Kopyala</button><button type="button" class="btn-audio" onclick="regenerateLastBotResponse()">🔄 Tekrarla</button></div>`;
             container.appendChild(div);
         }
         function renderChat() {
@@ -3418,7 +3507,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             if (!input) return;
             const msg = isDirectImage ? "" : input.value.trim();
             const lowMsg = msg.toLowerCase();
-            if (lowMsg.includes("selam")) triggerRobotWave();
+            if (lowMsg.includes("selam") || lowMsg.includes("merhaba")) triggerRobotWave();
             if (lowMsg.includes("zıpla") || lowMsg.includes("zipla")) triggerRobotJump();
 
             const sentImage = selectedChatBase64Image;
@@ -3464,12 +3553,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
                 if (data.chat_file) currentChatFile = data.chat_file;
                 if (data.title) currentChatTitle = data.title;
+                if (typeof data.pinned === "boolean") currentChatPinned = data.pinned;
                 if (Array.isArray(data.saved_images)) savedImages = data.saved_images;
                 updateChatHeaderUI();
 
                 chatHistory.push({sender: "user", text: displayUserText, image_url: data.saved_image_url || null});
                 chatHistory.push({sender: "bot", text: reply, duration: secVal});
-                if (currentChatFile) saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages);
+                if (currentChatFile) saveChatToLocalStore(currentChatFile, currentChatTitle, chatHistory, savedImages, currentChatPinned);
 
                 const loadingElem = document.getElementById(loadingId);
                 const tempHolder = document.createElement("div");
@@ -3539,13 +3629,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             });
         }
         function newChat() {
-            chatHistory = []; savedImages = []; currentChatFile = null; currentChatTitle = "Yeni Sohbet";
+            chatHistory = []; savedImages = []; currentChatFile = null; currentChatTitle = "Yeni Sohbet"; currentChatPinned = false;
             clearChatImage(); clearSelectedAudio(); updateChatHeaderUI();
             apiFetch("/new_chat", { method: "POST" }).then(r => r.json()).then(data => {
                 if (data && data.chat_file) {
                     currentChatFile = data.chat_file;
                     currentChatTitle = data.title || "Yeni Sohbet";
-                    saveChatToLocalStore(currentChatFile, currentChatTitle, [], []);
+                    currentChatPinned = Boolean(data.pinned);
+                    saveChatToLocalStore(currentChatFile, currentChatTitle, [], [], currentChatPinned);
                     updateChatHeaderUI();
                     loadChatList(false);
                 }
