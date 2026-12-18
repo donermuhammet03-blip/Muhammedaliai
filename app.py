@@ -1688,7 +1688,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <option value="">Sohbet Seç...</option>
             </select>
             <button type="button" class="btn-rename" id="btnPinCurrentChat" onclick="togglePinCurrentChat()">📌 Sabitle</button>
-            <button class="btn-rename" onclick="renameCurrentChat()">✏️ Ad Ver</button>
+            <button type="button" class="btn-rename" onclick="renameCurrentChat()">✏️ Ad Ver</button>
         </div>
 
         <div class="chat-title-bar">
@@ -3677,4 +3677,4 @@ draw();
 """
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
