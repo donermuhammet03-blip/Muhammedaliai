@@ -226,6 +226,11 @@ def get_system_persona(
             " Seçili yanıt tarzı KISA ÖZET: Lafı uzatmadan en önemli noktaları"
             " net ve öz ver."
         )
+    elif clean_mode == "Normal":
+        persona += (
+            " Seçili yanıt tarzı NORMAL: Doğal, dengeli ve anlaşılır kanka"
+            " tarzında yanıt ver."
+        )
 
     if custom_knowledge:
         formatted_items = "\n".join(
@@ -714,7 +719,7 @@ def chat_endpoint():
     data = request.get_json(silent=True) or {}
     msg = (data.get("message") or "").strip()
     coding_mode = bool(data.get("coding_mode", False))
-    response_mode = str(data.get("response_mode") or "Kısa Özet").strip()
+    response_mode = str(data.get("response_mode") or "Normal").strip()
     audio_name = str(data.get("audio_name") or "").strip()[:120]
     image_data = data.get("image")
     extra_images = data.get("extra_images") or []
@@ -1029,6 +1034,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             border-radius: 7px;
             display: block;
         }
+        .drawer-gallery-picker {
+            display: none;
+            background: #202020;
+            border: 1px solid var(--main-yellow);
+            border-radius: 12px;
+            padding: 8px;
+            margin-top: 4px;
+        }
+        .drawer-gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .drawer-gallery-thumb {
+            width: 100%;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid #444;
+            cursor: pointer;
+        }
         .ai-disclaimer-footer {
             text-align: center;
             font-size: 11px;
@@ -1193,12 +1220,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         body.coding-mode .code-block-wrap pre, body.coding-mode .code-block-wrap code { color: #7dffb3; }
 
         body.coding-mode .active-user-pill,
-        body.coding-mode .tab-btn.music-shortcut-btn,
+        body.coding-mode .music-menu-btn,
         body.coding-mode .chat-list-item.active-chat {
             color: #00ff66;
             border-color: #00ff66;
         }
-        body.coding-mode .tab-btn.music-shortcut-btn.playing {
+        body.coding-mode .music-menu-btn.playing {
             background: #00ff66;
             color: #051108;
         }
@@ -1302,15 +1329,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         .url-bar-box { display: flex; gap: 5px; margin-bottom: 6px; background: rgba(20, 20, 20, 0.92); padding: 5px; border-radius: 14px; border: 1px solid #3a3a3a; align-items: center; width: 100%; }
         .url-bar-box input { flex: 1; padding: 6px 8px; border-radius: 10px; border: none; background: #262626; color: #fff; font-size: 12px; outline: none; min-width: 0; }
 
-        .nav-tabs { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; width: 100%; align-items: center; }
+        .nav-tabs { display: flex; gap: 5px; margin-bottom: 6px; width: 100%; align-items: center; }
         .tab-btn { flex: 1; padding: 7px 6px; background: #222; color: #ccc; border: 1.5px solid var(--main-yellow); border-radius: 14px; font-weight: bold; cursor: pointer; font-size: 11px; white-space: nowrap; min-width: 0; }
         .tab-btn.active { background: var(--main-yellow); color: #000; box-shadow: 0 0 10px rgba(255, 204, 0, 0.45); transform: translateY(-1px); }
-        .tab-btn.robot-shortcut-btn { flex: 0 0 auto; background: #111; color: var(--led-color); border-color: var(--led-color); padding: 7px 8px; font-size: 11px; }
+        .tab-btn.robot-shortcut-btn { flex: 0 0 auto; background: #111; color: var(--led-color); border-color: var(--led-color); padding: 7px 9px; font-size: 11px; }
         .tab-btn.robot-shortcut-btn.off { color: #aaa; border-color: #666; }
-        .tab-btn.music-shortcut-btn { flex: 0 0 auto; background: #181818; color: #ffcc00; border-color: #ffcc00; padding: 7px 8px; font-size: 11px; }
-        .tab-btn.music-shortcut-btn.playing { background: #ffcc00; color: #000; }
-        body.coding-mode .tab-btn.music-shortcut-btn { color: #00ff66; border-color: #00ff66; }
-        body.coding-mode .tab-btn.music-shortcut-btn.playing { background: #00ff66; color: #051108; }
+        .music-menu-row { display: flex; gap: 6px; }
+        .music-menu-btn { flex: 1; background: #181818; color: #ffcc00; border: 1px solid #ffcc00; border-radius: 11px; padding: 7px 8px; font-size: 11px; font-weight: 800; cursor: pointer; }
+        .music-menu-btn.playing { background: #ffcc00; color: #000; }
         .tab-content { display: none; }
         .tab-content.active { display: block; animation: uiFadeSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
 
@@ -1622,13 +1648,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <button class="tab-btn" onclick="openTab('camTab', this)">Kamera</button>
         <button class="tab-btn" onclick="openTab('galleryTab', this)">Galeri</button>
         <button class="tab-btn robot-shortcut-btn" id="tabRobotShortcut" onclick="summonRobotFromShortcut()">🤖 Bot</button>
-        <button class="tab-btn music-shortcut-btn" id="tabMusicToggleBtn" onclick="toggleBgMusic()">🎵 Sufle: Aç</button>
-        <button class="tab-btn music-shortcut-btn" id="tabMusicNextBtn" onclick="nextBgTrack()">🎶 Sufle</button>
     </div>
 
     <div id="chatTab" class="tab-content active">
         <div class="persona-bar">
-            <button type="button" class="persona-btn active" data-pmode="Kısa Özet" onclick="setResponseMode('Kısa Özet', this)">Kısa Özet</button>
+            <button type="button" class="persona-btn active" data-pmode="Normal" onclick="setResponseMode('Normal', this)">Normal</button>
+            <button type="button" class="persona-btn" data-pmode="Kısa Özet" onclick="setResponseMode('Kısa Özet', this)">Kısa Özet</button>
             <button type="button" class="persona-btn" data-pmode="Öğretmen" onclick="setResponseMode('Öğretmen', this)">Öğretmen</button>
             <button type="button" class="persona-btn" data-pmode="Beyin Fırtınası" onclick="setResponseMode('Beyin Fırtınası', this)">Beyin Fırtınası</button>
         </div>
@@ -1761,6 +1786,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
             <div id="drawerExtraMenu" class="drawer-extra-menu">
                 <button type="button" class="btn-yellow" onclick="newChat(); closeChatsDrawer();">+ Yeni Sohbet Başlat</button>
+                <button type="button" class="btn-yellow" onclick="toggleDrawerGalleryPicker()">🖼️ Galeri (Görsel Yerleştir)</button>
+                <div id="drawerGalleryPicker" class="drawer-gallery-picker">
+                    <div style="font-size:11px; color:#ddd;">Görsele dokun ve nereye koyacağını seç:</div>
+                    <div id="drawerGalleryGrid" class="drawer-gallery-grid"></div>
+                </div>
+                <div class="music-menu-row">
+                    <button type="button" class="music-menu-btn" id="menuMusicToggleBtn" onclick="toggleBgMusic()">🎵 Sufle: Aç</button>
+                    <button type="button" class="music-menu-btn" id="menuMusicNextBtn" onclick="nextBgTrack()">🎶 Sufle</button>
+                </div>
                 <button type="button" class="btn-yellow" onclick="renameCurrentChat()">✏️ Sohbete Ad Ver</button>
                 <button type="button" class="btn-yellow" onclick="copyCurrentChatText()">📋 Sohbeti Kopyala</button>
                 <button type="button" class="btn-yellow" id="codeModeBtn" style="background:#14281a; color:#00ff66; border:1.5px solid #00ff66;" onclick="toggleCodingMode()">💻 Kodlama Modu: Kapalı</button>
@@ -1830,10 +1864,51 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
 
     <script>
-        let currentResponseMode = "Kısa Özet";
+        let currentResponseMode = "Normal";
         let pendingPlacementImage = null;
         let selectedAudioFile = null;
         let selectedAudioObjectUrl = null;
+        const PLACEMENT_STORE_KEY = "ma_ai_placed_items_v1";
+
+        function savePlacedItemState(key, val) {
+            try {
+                const raw = localStorage.getItem(PLACEMENT_STORE_KEY);
+                const cur = raw ? JSON.parse(raw) : {};
+                cur[key] = val;
+                localStorage.setItem(PLACEMENT_STORE_KEY, JSON.stringify(cur));
+            } catch (_) {}
+        }
+
+        function restorePlacedItemsFromStore() {
+            try {
+                const raw = localStorage.getItem(PLACEMENT_STORE_KEY);
+                const cur = raw ? JSON.parse(raw) : {};
+                if (cur && cur.fixedImg && cur.fixedSpot) {
+                    applyFixedPlacementStyle(cur.fixedImg, cur.fixedSpot);
+                }
+                if (cur && cur.camCornerImg) {
+                    const camOverlay = document.getElementById("camCornerOverlay");
+                    const camImg = document.getElementById("camCornerOverlayImg");
+                    if (camImg) camImg.src = cur.camCornerImg;
+                    if (camOverlay) camOverlay.style.display = "block";
+                }
+            } catch (_) {}
+        }
+
+        function applyFixedPlacementStyle(imgSrc, spot) {
+            const placed = document.getElementById("placedOverlayImg");
+            if (!placed) return;
+            placed.style.top = "";
+            placed.style.bottom = "";
+            placed.style.left = "";
+            placed.style.right = "";
+            if (spot === "top-left") { placed.style.top = "66px"; placed.style.left = "14px"; }
+            if (spot === "top-right") { placed.style.top = "66px"; placed.style.right = "14px"; }
+            if (spot === "bottom-left") { placed.style.bottom = "78px"; placed.style.left = "14px"; }
+            if (spot === "bottom-right") { placed.style.bottom = "78px"; placed.style.right = "14px"; }
+            placed.src = imgSrc;
+            placed.style.display = "block";
+        }
 
         function setResponseMode(modeName, btnEl) {
             currentResponseMode = modeName;
@@ -1866,27 +1941,50 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 const camImg = document.getElementById("camCornerOverlayImg");
                 if (camImg) camImg.src = imgSrc;
                 if (camOverlay) camOverlay.style.display = "block";
+                savePlacedItemState("camCornerImg", imgSrc);
                 openTab("camTab", document.querySelectorAll(".nav-tabs .tab-btn")[1]);
                 startCam();
             } else if (spot === "chat") {
                 selectedChatBase64Image = imgSrc;
                 renderChatMediaPreview();
             } else {
-                const placed = document.getElementById("placedOverlayImg");
-                if (placed) {
-                    placed.style.top = "";
-                    placed.style.bottom = "";
-                    placed.style.left = "";
-                    placed.style.right = "";
-                    if (spot === "top-left") { placed.style.top = "66px"; placed.style.left = "14px"; }
-                    if (spot === "top-right") { placed.style.top = "66px"; placed.style.right = "14px"; }
-                    if (spot === "bottom-left") { placed.style.bottom = "78px"; placed.style.left = "14px"; }
-                    if (spot === "bottom-right") { placed.style.bottom = "78px"; placed.style.right = "14px"; }
-                    placed.src = imgSrc;
-                    placed.style.display = "block";
-                }
+                applyFixedPlacementStyle(imgSrc, spot);
+                savePlacedItemState("fixedImg", imgSrc);
+                savePlacedItemState("fixedSpot", spot);
             }
             pendingPlacementImage = null;
+        }
+
+        function toggleDrawerGalleryPicker() {
+            const picker = document.getElementById("drawerGalleryPicker");
+            const grid = document.getElementById("drawerGalleryGrid");
+            if (!picker || !grid) return;
+            const willOpen = picker.style.display !== "block";
+            picker.style.display = willOpen ? "block" : "none";
+            if (!willOpen) return;
+
+            grid.innerHTML = "<div style='font-size:11px; color:#aaa;'>Yükleniyor...</div>";
+            apiFetch("/get_gallery").then(r => r.json()).then(files => {
+                grid.innerHTML = "";
+                if (!Array.isArray(files) || !files.length) {
+                    grid.innerHTML = "<div style='font-size:11px; color:#aaa;'>Galeride görsel yok.</div>";
+                    return;
+                }
+                files.forEach(fn => {
+                    const url = `/uploads/${encodeURIComponent(fn)}?client_uid=${encodeURIComponent(CLIENT_UID)}`;
+                    const img = document.createElement("img");
+                    img.src = url;
+                    img.className = "drawer-gallery-thumb";
+                    img.onclick = () => {
+                        closeChatsDrawer();
+                        openTab("chatTab", document.querySelector(".nav-tabs .tab-btn"));
+                        openPlacementPromptForImage(url);
+                    };
+                    grid.appendChild(img);
+                });
+            }).catch(() => {
+                grid.innerHTML = "<div style='font-size:11px; color:#f87171;'>Galeri açılamadı.</div>";
+            });
         }
 
         function handleChatAudioSelect(event) {
@@ -2105,8 +2203,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         function syncMusicButtonsUI() {
-            const tBtn = document.getElementById("tabMusicToggleBtn");
-            const nBtn = document.getElementById("tabMusicNextBtn");
+            const tBtn = document.getElementById("menuMusicToggleBtn");
+            const nBtn = document.getElementById("menuMusicNextBtn");
             if (tBtn) {
                 tBtn.classList.toggle("playing", bgMusicPlaying);
                 tBtn.innerText = bgMusicPlaying ? "🔊 Sufle: Açık" : "🔇 Sufle: Kapalı";
@@ -2831,6 +2929,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             syncRobotShortcutUI();
             syncMusicButtonsUI();
             syncDrawerExtraMenuUI();
+            restorePlacedItemsFromStore();
             setupRobotDrag();
             updateFullscreenButtonLabel();
             syncViewportForKeyboard();
@@ -3186,7 +3285,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         function openTab(tabId, btn) {
             document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
-            document.querySelectorAll(".nav-tabs .tab-btn:not(.robot-shortcut-btn):not(.music-shortcut-btn)").forEach(b => b.classList.remove("active"));
+            document.querySelectorAll(".nav-tabs .tab-btn:not(.robot-shortcut-btn)").forEach(b => b.classList.remove("active"));
             document.getElementById(tabId).classList.add("active");
             if (btn) btn.classList.add("active");
             if (tabId === "galleryTab") loadGallery();
